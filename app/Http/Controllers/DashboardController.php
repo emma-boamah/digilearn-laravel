@@ -1829,40 +1829,60 @@ class DashboardController extends Controller
      */
     public function updateComment(Request $request, $commentId)
     {
-        $request->validate([
-            'content' => 'required|string|max:1000',
-        ]);
+        $newContent = trim($request->input('content', $request->input('comment', '')));
+
+        if (empty($newContent)) {
+            return response()->json(['success' => false, 'message' => 'Comment content cannot be empty'], 422);
+        }
+
+        if (mb_strlen($newContent) > 1000) {
+            return response()->json(['success' => false, 'message' => 'Comment content cannot exceed 1000 characters'], 422);
+        }
 
         try {
             $comment = Comment::findOrFail($commentId);
 
-            // Only the comment author can edit
-            if ($comment->user_id !== Auth::id()) {
+            // Only the comment author or admin can edit
+            $isAuthor = (int) $comment->user_id === (int) Auth::id();
+            $user = Auth::user();
+            $isAdmin = $user && ($user->is_superuser || (method_exists($user, 'hasRole') && $user->hasRole('super-admin')));
+
+            if (!$isAuthor && !$isAdmin) {
                 return response()->json(['success' => false, 'message' => 'You can only edit your own comments'], 403);
             }
 
             $oldContent = $comment->content;
-            $newContent = $request->content;
 
             // Don't save if nothing changed
             if ($oldContent === $newContent) {
-                return response()->json(['success' => true, 'message' => 'No changes made']);
+                return response()->json([
+                    'success' => true,
+                    'message' => 'No changes made',
+                    'comment' => [
+                        'id' => $comment->id,
+                        'content' => $comment->content,
+                        'is_edited' => (bool) $comment->is_edited,
+                    ]
+                ]);
             }
 
-            // Record edit history
-            CommentEdit::create([
-                'comment_id' => $comment->id,
-                'user_id' => Auth::id(),
-                'old_content' => $oldContent,
-                'new_content' => $newContent,
-            ]);
+            // Record edit history if table exists
+            try {
+                CommentEdit::create([
+                    'comment_id' => $comment->id,
+                    'user_id' => Auth::id(),
+                    'old_content' => $oldContent,
+                    'new_content' => $newContent,
+                ]);
+            } catch (\Exception $historyEx) {
+                Log::warning('Failed to record comment edit history: ' . $historyEx->getMessage());
+            }
 
-            // Update the comment
-            $comment->update([
-                'content' => $newContent,
-                'is_edited' => true,
-                'edited_at' => now(),
-            ]);
+            // Update and explicitly save the comment
+            $comment->content = $newContent;
+            $comment->is_edited = true;
+            $comment->edited_at = now();
+            $comment->save();
 
             Log::info('comment_edited', [
                 'user_id' => Auth::id(),
@@ -1888,7 +1908,7 @@ class DashboardController extends Controller
                 'error' => $e->getMessage()
             ]);
 
-            return response()->json(['success' => false, 'message' => 'Failed to update comment'], 500);
+            return response()->json(['success' => false, 'message' => 'Failed to update comment: ' . $e->getMessage()], 500);
         }
     }
 

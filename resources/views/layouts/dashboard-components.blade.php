@@ -242,20 +242,21 @@
             display: flex;
             flex-direction: column;
             scrollbar-width: thin;
-            scrollbar-color: var(--gray-400) transparent;
+            scrollbar-color: transparent transparent;
+            transition: scrollbar-color 0.3s ease;
             scroll-behavior: smooth;
             max-height: calc(100vh - (64px + var(--safe-area-inset-top))) !important;
         }
 
-        /* Custom scrollbar for sidebar content */
-        .sidebar-content::-webkit-scrollbar {
-            width: 4px;
-            opacity: 0;
-            transition: opacity 0.3s ease;
+        .youtube-sidebar:hover .sidebar-content,
+        .sidebar-content:hover {
+            scrollbar-color: var(--gray-400) transparent;
         }
 
-        .sidebar-content:hover::-webkit-scrollbar {
-            opacity: 1;
+        /* Custom scrollbar for sidebar content */
+        .sidebar-content::-webkit-scrollbar {
+            width: 6px;
+            background: transparent;
         }
 
         .sidebar-content::-webkit-scrollbar-track {
@@ -263,13 +264,35 @@
             margin: 8px 0;
         }
 
+        /* Disappear when cursor is moved from sidebar */
         .sidebar-content::-webkit-scrollbar-thumb {
+            background: transparent;
+            border-radius: 9999px;
+            transition: background 0.3s ease, background-color 0.3s ease;
+        }
+
+        /* Nicely appear when cursor is on sidebar */
+        .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+        .sidebar-content:hover::-webkit-scrollbar-thumb {
             background: var(--gray-400);
-            border-radius: 4px;
         }
 
         .sidebar-content::-webkit-scrollbar-thumb:hover {
             background: var(--gray-500);
+        }
+
+        [data-theme="dark"] .youtube-sidebar:hover .sidebar-content,
+        [data-theme="dark"] .sidebar-content:hover {
+            scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+        }
+
+        [data-theme="dark"] .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+        [data-theme="dark"] .sidebar-content:hover::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+        }
+
+        [data-theme="dark"] .sidebar-content::-webkit-scrollbar-thumb:hover {
+            background: rgba(203, 213, 225, 0.7);
         }
 
         .sidebar-section {

@@ -46,8 +46,17 @@ class SubscriptionAccessService
     /**
      * Check if user has access to a specific level group
      */
-    public static function canAccessLevelGroup(User $user, string $levelGroup): bool
+    public static function canAccessLevelGroup(?User $user, string $levelGroup): bool
     {
+        // Global Free Access Mode: all level groups are open
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return true;
+        }
+
+        if (!$user) {
+            return false;
+        }
+
         // Superuser bypass
         if ($user->is_superuser) {
             return true;
@@ -67,8 +76,17 @@ class SubscriptionAccessService
     /**
      * Check if user has access to a specific grade level
      */
-    public static function canAccessGradeLevel(User $user, string $gradeLevel): bool
+    public static function canAccessGradeLevel(?User $user, string $gradeLevel): bool
     {
+        // Global Free Access Mode: all grade levels are open
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return true;
+        }
+
+        if (!$user) {
+            return false;
+        }
+
         // Superuser bypass
         if ($user->is_superuser) {
             return true;
@@ -93,15 +111,19 @@ class SubscriptionAccessService
     /**
      * Get all allowed grade levels for user
      */
-    public static function getAllowedGradeLevels(User $user): array
+    public static function getAllowedGradeLevels(?User $user): array
     {
-        // Superusers get all grade levels
-        if ($user->is_superuser) {
+        // In Free Access Mode or for superusers, grant all grade levels
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled() || ($user && $user->is_superuser)) {
             $allGrades = [];
             foreach (self::$levelGroupToGrades as $grades) {
                 $allGrades = array_merge($allGrades, $grades);
             }
             return array_unique($allGrades);
+        }
+
+        if (!$user) {
+            return [];
         }
 
         $userPlan = self::getUserPlanSlug($user);
@@ -123,11 +145,15 @@ class SubscriptionAccessService
     /**
      * Get all allowed level groups for user
      */
-    public static function getAllowedLevelGroups(User $user): array
+    public static function getAllowedLevelGroups(?User $user): array
     {
-        // Superusers get all level groups
-        if ($user->is_superuser) {
+        // In Free Access Mode or for superusers, grant all level groups
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled() || ($user && $user->is_superuser)) {
             return array_keys(self::$levelGroupToGrades);
+        }
+
+        if (!$user) {
+            return [];
         }
 
         $userPlan = self::getUserPlanSlug($user);

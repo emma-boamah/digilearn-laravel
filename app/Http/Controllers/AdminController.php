@@ -6960,15 +6960,16 @@ class AdminController extends Controller
     }
 
     /**
-     * Show platform settings (tutor commission, payouts, etc.).
+     * Show platform settings (tutor commission, payouts, subscription mode, etc.).
      */
     public function platformSettings()
     {
         $commissionRate = \App\Models\PlatformSetting::getValue('tutor_commission_rate', 0.15) * 100;
         $minPayout = \App\Models\PlatformSetting::getValue('min_payout_amount', 50.00);
         $processingDays = \App\Models\PlatformSetting::getValue('payout_processing_days', 3);
+        $subscriptionsEnabled = \App\Models\PlatformSetting::isSubscriptionEnabled();
 
-        return view('admin.platform-settings', compact('commissionRate', 'minPayout', 'processingDays'));
+        return view('admin.platform-settings', compact('commissionRate', 'minPayout', 'processingDays', 'subscriptionsEnabled'));
     }
 
     /**
@@ -6980,13 +6981,21 @@ class AdminController extends Controller
             'tutor_commission_rate' => 'required|numeric|min:0|max:100',
             'min_payout_amount' => 'required|numeric|min:1',
             'payout_processing_days' => 'required|integer|min:1',
+            'subscriptions_enabled' => 'nullable|boolean',
         ]);
+
+        $subscriptionsEnabled = $request->has('subscriptions_enabled') ? (bool) $request->input('subscriptions_enabled') : false;
 
         \App\Models\PlatformSetting::setValue('tutor_commission_rate', $request->tutor_commission_rate / 100, 'decimal', 'Tutor platform commission percentage', Auth::id());
         \App\Models\PlatformSetting::setValue('min_payout_amount', $request->min_payout_amount, 'decimal', 'Minimum payout withdrawal threshold in GHS', Auth::id());
         \App\Models\PlatformSetting::setValue('payout_processing_days', $request->payout_processing_days, 'integer', 'Standard payout processing days', Auth::id());
+        \App\Models\PlatformSetting::setValue('subscriptions_enabled', $subscriptionsEnabled, 'boolean', 'Global platform subscription/monetization requirement toggle', Auth::id());
 
-        return redirect()->back()->with('success', 'Platform settings updated successfully.');
+        $statusAffirmation = $subscriptionsEnabled
+            ? 'Platform is in Subscription Mode. Content paywalls and pricing plans are active.'
+            : 'Platform is in Free Access Mode. All learning content is free and accessible without a subscription.';
+
+        return redirect()->back()->with('success', 'Platform settings updated successfully. ' . $statusAffirmation);
     }
 
     /**

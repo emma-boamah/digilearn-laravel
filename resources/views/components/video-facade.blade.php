@@ -101,7 +101,7 @@ use Illuminate\Support\Str;
         @endif
 
         <!-- Premium Restricted Overlay -->
-        @if($isRestricted)
+        @if($isRestricted && \App\Models\PlatformSetting::isSubscriptionEnabled())
         <div class="premium-badge">Premium</div>
         <div class="premium-lock-overlay">
             <div class="lock-icon-circle">

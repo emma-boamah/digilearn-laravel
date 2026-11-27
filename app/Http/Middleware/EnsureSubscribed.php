@@ -20,6 +20,11 @@ class EnsureSubscribed
         $user = Auth::user();
 
 
+        // Bypass if global subscriptions are deactivated (Free Access Mode)
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return $next($request);
+        }
+
         // Bypass for superusers or users with active/trial subscriptions
         if ($user && ($user->is_superuser || $user->hasActiveSubscription() || $user->isInTrial())) {
             return $next($request);

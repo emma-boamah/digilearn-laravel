@@ -781,8 +781,10 @@
             });
         });
     </script>
-<script src="/js/avatar-updater.js"></script>
-@include('cookie-consent-banner')
+    @auth
+        @include('components.ai-chat-bubble')
+    @endauth
+    @include('cookie-consent-banner')
 </body>
 
 </html>

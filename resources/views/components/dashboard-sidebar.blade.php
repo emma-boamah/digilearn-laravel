@@ -23,6 +23,59 @@
         box-sizing: border-box !important;
         padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem) !important;
         padding-bottom: calc(env(safe-area-inset-bottom, 20px) + 4rem) !important;
+        scrollbar-width: thin !important;
+        scrollbar-color: transparent transparent !important;
+        transition: scrollbar-color 0.3s ease !important;
+    }
+
+    .youtube-sidebar:hover .sidebar-content,
+    .youtube-sidebar:hover {
+        scrollbar-color: var(--gray-400, #94a3b8) transparent !important;
+    }
+
+    .youtube-sidebar::-webkit-scrollbar,
+    .youtube-sidebar .sidebar-content::-webkit-scrollbar {
+        width: 6px !important;
+        background: transparent !important;
+    }
+
+    .youtube-sidebar::-webkit-scrollbar-track,
+    .youtube-sidebar .sidebar-content::-webkit-scrollbar-track {
+        background: transparent !important;
+    }
+
+    /* Scrollbar thumb disappears when cursor is away from sidebar */
+    .youtube-sidebar::-webkit-scrollbar-thumb,
+    .youtube-sidebar .sidebar-content::-webkit-scrollbar-thumb {
+        background-color: transparent !important;
+        border-radius: 9999px !important;
+        transition: background-color 0.3s ease !important;
+    }
+
+    /* Scrollbar thumb nicely appears when cursor is on sidebar */
+    .youtube-sidebar:hover::-webkit-scrollbar-thumb,
+    .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb {
+        background-color: var(--gray-400, #94a3b8) !important;
+    }
+
+    .youtube-sidebar::-webkit-scrollbar-thumb:hover,
+    .youtube-sidebar .sidebar-content::-webkit-scrollbar-thumb:hover {
+        background-color: var(--gray-500, #64748b) !important;
+    }
+
+    [data-theme="dark"] .youtube-sidebar:hover .sidebar-content,
+    [data-theme="dark"] .youtube-sidebar:hover {
+        scrollbar-color: rgba(148, 163, 184, 0.4) transparent !important;
+    }
+
+    [data-theme="dark"] .youtube-sidebar:hover::-webkit-scrollbar-thumb,
+    [data-theme="dark"] .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb {
+        background-color: rgba(148, 163, 184, 0.4) !important;
+    }
+
+    [data-theme="dark"] .youtube-sidebar::-webkit-scrollbar-thumb:hover,
+    [data-theme="dark"] .youtube-sidebar .sidebar-content::-webkit-scrollbar-thumb:hover {
+        background-color: rgba(203, 213, 225, 0.7) !important;
     }
 
     /* Flex wrapper must expand to fit all items (not clip at 100%) */
@@ -250,6 +303,7 @@
                     </span>
                     <div class="tooltip">Notifications</div>
                 </a>
+                @if(\App\Models\PlatformSetting::isSubscriptionEnabled())
                 <a href="{{ route('settings.billing') }}"
                     class="sidebar-menu-item {{ request()->routeIs('settings.billing') ? 'active' : '' }}">
                     <svg class="sidebar-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -262,6 +316,7 @@
                     </span>
                     <div class="tooltip">Subscription &amp; Billing</div>
                 </a>
+                @endif
             </div>
         </div>
     </div>

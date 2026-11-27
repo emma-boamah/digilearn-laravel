@@ -678,26 +678,38 @@
         overflow-x: hidden;
     }
 
-    /* Hide vertical scrollbar on chrome/firefox */
+    /* YouTube-style auto-hiding scrollbar */
+    .youtube-sidebar {
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+        transition: scrollbar-color 0.3s ease;
+    }
+
+    .youtube-sidebar:hover {
+        scrollbar-color: var(--gray-400, #94a3b8) transparent;
+    }
+
     .youtube-sidebar::-webkit-scrollbar {
-        width: 0px;
-        background: transparent
+        width: 6px;
+        background: transparent;
+    }
+
+    .youtube-sidebar::-webkit-scrollbar-track {
+        background: transparent;
     }
 
     .youtube-sidebar::-webkit-scrollbar-thumb {
-        background-color: rgba(232, 237, 253, 0.2);
-        border-radius: 4px;
-        opacity: 0;
-        transition: opacity 0.3s ease;
-    }
-
-    .youtube-sidebar:hover::-webkit-scrollbar {
-        width: 2px;
+        background-color: transparent;
+        border-radius: 9999px;
+        transition: background-color 0.3s ease;
     }
 
     .youtube-sidebar:hover::-webkit-scrollbar-thumb {
-        width: 2px;
-        background: var(--gray-200);
+        background-color: var(--gray-400, #94a3b8);
+    }
+
+    .youtube-sidebar::-webkit-scrollbar-thumb:hover {
+        background-color: var(--gray-500, #64748b);
     }
 
     .youtube-sidebar.collapsed {
@@ -763,14 +775,41 @@
 
     .sidebar-content {
         padding: 1rem 0;
-        overflow-y: visible;
+        overflow-y: auto;
         overflow-x: hidden;
         scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+        transition: scrollbar-color 0.3s ease;
         height: auto;
     }
 
+    .youtube-sidebar:hover .sidebar-content,
+    .sidebar-content:hover {
+        scrollbar-color: var(--gray-400, #94a3b8) transparent;
+    }
+
     .sidebar-content::-webkit-scrollbar {
-        display: none;
+        width: 6px;
+        background: transparent;
+    }
+
+    .sidebar-content::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .sidebar-content::-webkit-scrollbar-thumb {
+        background-color: transparent;
+        border-radius: 9999px;
+        transition: background-color 0.3s ease;
+    }
+
+    .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+    .sidebar-content:hover::-webkit-scrollbar-thumb {
+        background-color: var(--gray-400, #94a3b8);
+    }
+
+    .sidebar-content::-webkit-scrollbar-thumb:hover {
+        background-color: var(--gray-500, #64748b);
     }
 
     .sidebar-section {

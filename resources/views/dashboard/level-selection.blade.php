@@ -219,7 +219,9 @@ $isFromLessonView = $referrer && str_contains($referrer, '/dashboard/lesson/');
     </div>
 </main>
 
+@if(\App\Models\PlatformSetting::isSubscriptionEnabled())
 @include('partials._upgrade_modal')
+@endif
 
 <!-- Admission Modal -->
 <div id="admissionModal" class="modal-backdrop" style="display: none;">

@@ -1051,35 +1051,107 @@
 
     /* Inline edit container */
     .inline-edit-container {
-        margin-top: 0.25rem;
+        margin-top: 0.5rem;
+        margin-bottom: 0.5rem;
         animation: fadeSlideIn 0.2s ease;
         position: relative;
+    }
+
+    .inline-edit-box {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.75rem 0.875rem;
+        background: #f8fafc;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 12px;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .inline-edit-box:focus-within {
+        background: #ffffff;
+        border-color: var(--secondary-blue, #2563eb);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
 
     .inline-edit-input {
         width: 100%;
         border: none;
-        border-bottom: 1px solid var(--gray-300);
         background: transparent;
-        color: var(--gray-900);
-        font-size: 0.875rem;
-        padding: 6px 0;
+        color: var(--gray-900, #0f172a);
+        font-size: 0.9375rem;
+        font-family: inherit;
+        padding: 0.25rem 0 0.5rem 0;
         outline: none;
         line-height: 1.5;
+        border-bottom: 1px solid #e2e8f0;
         transition: border-color 0.2s ease;
+        box-sizing: border-box;
     }
 
     .inline-edit-input:focus {
-        border-bottom-color: var(--secondary-blue);
+        border-bottom-color: var(--secondary-blue, #2563eb);
+    }
+
+    [data-theme="dark"] .inline-edit-box {
+        background: #111318;
+        border-color: #2e3340;
+    }
+
+    [data-theme="dark"] .inline-edit-box:focus-within {
+        background: #16181f;
+        border-color: var(--secondary-blue, #2563eb);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
     }
 
     [data-theme="dark"] .inline-edit-input {
-        color: #e5e7eb;
-        border-bottom-color: #4b5563;
+        color: #f1f5f9;
+        border-bottom-color: #2e3340;
     }
 
     [data-theme="dark"] .inline-edit-input:focus {
-        border-bottom-color: var(--secondary-blue);
+        border-bottom-color: var(--secondary-blue, #2563eb);
+    }
+
+    .inline-edit-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        position: relative;
+    }
+
+    .inline-edit-footer-left {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .inline-edit-footer-left .inline-emoji-btn {
+        background: transparent;
+        border: none;
+        color: #64748b;
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .inline-edit-footer-left .inline-emoji-btn:hover {
+        color: #0f172a;
+        background: rgba(0, 0, 0, 0.05);
+    }
+
+    [data-theme="dark"] .inline-edit-footer-left .inline-emoji-btn {
+        color: #94a3b8;
+    }
+
+    [data-theme="dark"] .inline-edit-footer-left .inline-emoji-btn:hover {
+        color: #f8fafc;
+        background: rgba(255, 255, 255, 0.08);
     }
 
     .inline-edit-actions {
@@ -1087,7 +1159,6 @@
         justify-content: flex-end;
         align-items: center;
         gap: 0.5rem;
-        margin-top: 0.5rem;
         position: relative;
         z-index: 1002;
     }
@@ -2591,29 +2662,153 @@
         }
     }
 
+    /* Theme-aware Toast Notification System */
+    .digilearn-toast,
     .success-message {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        z-index: 100000;
         display: flex;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.75rem 1rem;
-        background-color: #10b981;
-        color: var(--white);
-        border-radius: 0.5rem;
+        justify-content: space-between;
+        gap: 0.875rem;
+        padding: 0.875rem 1.125rem;
+        min-width: 280px;
+        max-width: 420px;
+        border-radius: 12px;
         font-size: 0.875rem;
         font-weight: 500;
-        margin-top: 1rem;
-        animation: slideIn 0.3s ease;
+        line-height: 1.4;
+        animation: toastSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+        box-sizing: border-box;
+
+        /* Light Theme (White background) */
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.06) !important;
     }
 
-    @keyframes slideIn {
-        from {
-            opacity: 0;
-            transform: translateY(-10px);
-        }
+    .digilearn-toast.toast-hiding,
+    .success-message.toast-hiding {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+        pointer-events: none;
+    }
 
-        to {
+    .digilearn-toast .toast-content,
+    .success-message .toast-content {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .digilearn-toast .toast-icon,
+    .success-message .toast-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: rgba(16, 185, 129, 0.12);
+        color: #10b981;
+    }
+
+    .digilearn-toast .toast-message,
+    .success-message .toast-message {
+        flex: 1;
+        word-break: break-word;
+        font-weight: 500;
+        color: inherit;
+    }
+
+    .digilearn-toast .toast-close,
+    .success-message .toast-close {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        color: #64748b;
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 6px;
+        transition: color 0.15s ease, background 0.15s ease;
+        flex-shrink: 0;
+    }
+
+    .digilearn-toast .toast-close:hover,
+    .success-message .toast-close:hover {
+        background: rgba(0, 0, 0, 0.05);
+        color: #0f172a;
+    }
+
+    /* Dark Mode Theme-Aware Styling */
+    [data-theme="dark"] .digilearn-toast,
+    [data-theme="dark"] .success-message {
+        background-color: #18181b !important;
+        color: #f8fafc !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.7), 0 8px 10px -6px rgba(0, 0, 0, 0.5) !important;
+    }
+
+    [data-theme="dark"] .digilearn-toast .toast-icon,
+    [data-theme="dark"] .success-message .toast-icon {
+        background: rgba(16, 185, 129, 0.2);
+        color: #34d399;
+    }
+
+    [data-theme="dark"] .digilearn-toast .toast-close,
+    [data-theme="dark"] .success-message .toast-close {
+        color: #94a3b8;
+    }
+
+    [data-theme="dark"] .digilearn-toast .toast-close:hover,
+    [data-theme="dark"] .success-message .toast-close:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #f8fafc;
+    }
+
+    /* Comment updated highlight animation */
+    @keyframes commentHighlightPulse {
+        0% {
+            background-color: rgba(16, 185, 129, 0.25);
+        }
+        100% {
+            background-color: transparent;
+        }
+    }
+
+    .comment-just-edited {
+        animation: commentHighlightPulse 1.8s ease-out;
+        border-radius: 8px;
+    }
+
+    @keyframes toastSlideUp {
+        0% {
+            opacity: 0;
+            transform: translateY(16px) scale(0.96);
+        }
+        100% {
             opacity: 1;
-            transform: translateY(0);
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @media (max-width: 640px) {
+        .digilearn-toast,
+        .success-message {
+            left: 1rem;
+            right: 1rem;
+            bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+            max-width: none;
+            min-width: 0;
         }
     }
 
@@ -3112,14 +3307,23 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        html, body {
+        html {
             width: 100% !important;
             max-width: 100vw !important;
             overflow-x: hidden !important;
-            position: relative;
+            overflow-y: auto !important;
+            height: auto !important;
         }
 
         body {
+            width: 100% !important;
+            max-width: 100vw !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            position: relative;
+            min-height: 100% !important;
+            height: auto !important;
             margin: 0;
             padding: 0;
             font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -3446,7 +3650,7 @@
 
         /* Fullscreen Backdrop Overlay */
         .comments-drawer-backdrop {
-            display: block !important;
+            display: none !important;
             position: fixed;
             inset: 0;
             background: rgba(0, 0, 0, 0.55);
@@ -3459,8 +3663,9 @@
         }
 
         .comments-drawer-backdrop.open {
-            opacity: 1;
-            pointer-events: auto;
+            display: block !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
         }
 
         /* Action Buttons Typography Enhancement on Mobile */
@@ -3536,10 +3741,14 @@
             margin: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
+            pointer-events: none !important;
+            visibility: hidden !important;
         }
 
         .comments-card.drawer-open {
             transform: translateY(0) !important;
+            pointer-events: auto !important;
+            visibility: visible !important;
         }
 
         /* Drag Handle Bar */
@@ -3698,6 +3907,7 @@
             max-width: 100% !important;
             position: static !important;
             margin-top: 0.5rem !important;
+            padding-bottom: calc(env(safe-area-inset-bottom, 20px) + 5rem) !important;
             visibility: visible !important;
             opacity: 1 !important;
         }
@@ -3721,8 +3931,8 @@
             width: 100% !important;
             max-width: 100% !important;
             box-sizing: border-box !important;
-            overflow-x: hidden !important;
             visibility: visible !important;
+            opacity: 1 !important;
             margin-top: 1rem !important;
             padding: 1rem 0.75rem !important;
         }
@@ -4898,11 +5108,15 @@
 
                 <div class="comment-input-container">
                     <div class="comment-avatar">
-                        @if(auth()->user()->avatar_url && !str_contains(auth()->user()->avatar_url, 'ui-avatars.com'))
-                        <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
+                        @auth
+                            @if(auth()->user()->avatar_url && !str_contains(auth()->user()->avatar_url, 'ui-avatars.com'))
+                            <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
+                            @else
+                            {{ auth()->user()->initials }}
+                            @endif
                         @else
-                        {{ auth()->user()->initials }}
-                        @endif
+                            <i class="fas fa-user text-gray-400"></i>
+                        @endauth
                     </div>
                     <input type="text" class="comment-input" id="commentInput" placeholder="Add a comment..." />
                     <button class="emoji-trigger-btn" id="mainEmojiBtn" type="button" title="Insert Emoji">
@@ -5275,6 +5489,7 @@
     let scrollThreshold = 130; // Pixels to scroll before triggering compact mode (matches filter bar height)
 
     document.addEventListener('DOMContentLoaded', function () {
+        document.body.classList.remove('drawer-lock-scroll');
         console.log('Page loaded, checking Quill availability...');
         console.log('CSP Nonce available:', !!document.querySelector('meta[name="csp-nonce"]'));
         console.log('CSRF Token available:', !!document.querySelector('meta[name="csrf-token"]'));
@@ -5890,6 +6105,63 @@
         });
     }
 
+    // Function to enhance emoji picker with YouTube-style hover effect (Global scope)
+    function applyEmojiPickerHoverEffect(picker) {
+        if (!picker) return;
+        
+        picker.addEventListener('mousemove', e => {
+            // The shadowRoot might not be available immediately if the component is still loading
+            const searchInput = picker.shadowRoot ? picker.shadowRoot.querySelector('input') : null;
+            if (!searchInput) return;
+
+            // Save the original placeholder on first hover
+            if (!searchInput.dataset.originalPlaceholder) {
+                searchInput.dataset.originalPlaceholder = searchInput.getAttribute('placeholder') || 'Search';
+            }
+
+            const path = e.composedPath();
+            
+            // Find the first element in the path that represents an emoji button
+            const targetEl = path.find(el => {
+                if (!el || !el.getAttribute) return false;
+                
+                const role = el.getAttribute('role');
+                if (role === 'tab') return false; // Ignore navigation tabs
+                
+                const hasLabel = el.getAttribute('title') || el.getAttribute('aria-label');
+                const isEmojiButton = el.tagName === 'BUTTON' || (el.part && el.part.contains('emoji')) || role === 'menuitem';
+                
+                return hasLabel && isEmojiButton;
+            });
+            
+            if (targetEl) {
+                const emojiName = targetEl.getAttribute('title') || targetEl.getAttribute('aria-label');
+                if (emojiName) {
+                    // Clean and format the name (e.g., "grinning face emoji" -> "Grinning face")
+                    const cleanName = emojiName.replace(/emoji$/i, '').trim();
+                    const formattedName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+                    
+                    if (searchInput.getAttribute('placeholder') !== formattedName) {
+                        searchInput.setAttribute('placeholder', formattedName);
+                    }
+                    return;
+                }
+            }
+            
+            // If not hovering over an emoji, restore original placeholder
+            if (searchInput.getAttribute('placeholder') !== searchInput.dataset.originalPlaceholder) {
+                searchInput.setAttribute('placeholder', searchInput.dataset.originalPlaceholder);
+            }
+        });
+        
+        picker.addEventListener('mouseleave', () => {
+            const searchInput = picker.shadowRoot ? picker.shadowRoot.querySelector('input') : null;
+            if (searchInput && searchInput.dataset.originalPlaceholder) {
+                searchInput.setAttribute('placeholder', searchInput.dataset.originalPlaceholder);
+            }
+        });
+    }
+
     // Enhanced comment interactions
     function initializeComments() {
         const lessonId = '{{ $lesson["id"] ?? "" }}';
@@ -5912,63 +6184,6 @@
 
         // Initialize real-time comment broadcasting
         initializeCommentBroadcasting();
-
-        // Function to enhance emoji picker with YouTube-style hover effect
-        function applyEmojiPickerHoverEffect(picker) {
-            if (!picker) return;
-            
-            picker.addEventListener('mousemove', e => {
-                // The shadowRoot might not be available immediately if the component is still loading
-                const searchInput = picker.shadowRoot ? picker.shadowRoot.querySelector('input') : null;
-                if (!searchInput) return;
-
-                // Save the original placeholder on first hover
-                if (!searchInput.dataset.originalPlaceholder) {
-                    searchInput.dataset.originalPlaceholder = searchInput.getAttribute('placeholder') || 'Search';
-                }
-
-                const path = e.composedPath();
-                
-                // Find the first element in the path that represents an emoji button
-                const targetEl = path.find(el => {
-                    if (!el || !el.getAttribute) return false;
-                    
-                    const role = el.getAttribute('role');
-                    if (role === 'tab') return false; // Ignore navigation tabs
-                    
-                    const hasLabel = el.getAttribute('title') || el.getAttribute('aria-label');
-                    const isEmojiButton = el.tagName === 'BUTTON' || (el.part && el.part.contains('emoji')) || role === 'menuitem';
-                    
-                    return hasLabel && isEmojiButton;
-                });
-                
-                if (targetEl) {
-                    const emojiName = targetEl.getAttribute('title') || targetEl.getAttribute('aria-label');
-                    if (emojiName) {
-                        // Clean and format the name (e.g., "grinning face emoji" -> "Grinning face")
-                        const cleanName = emojiName.replace(/emoji$/i, '').trim();
-                        const formattedName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
-                        
-                        if (searchInput.getAttribute('placeholder') !== formattedName) {
-                            searchInput.setAttribute('placeholder', formattedName);
-                        }
-                        return;
-                    }
-                }
-                
-                // If not hovering over an emoji, restore original placeholder
-                if (searchInput.getAttribute('placeholder') !== searchInput.dataset.originalPlaceholder) {
-                    searchInput.setAttribute('placeholder', searchInput.dataset.originalPlaceholder);
-                }
-            });
-            
-            picker.addEventListener('mouseleave', () => {
-                const searchInput = picker.shadowRoot ? picker.shadowRoot.querySelector('input') : null;
-                if (searchInput && searchInput.dataset.originalPlaceholder) {
-                    searchInput.setAttribute('placeholder', searchInput.dataset.originalPlaceholder);
-                }
-            });
-        }
 
         // Emoji Picker Logic for Main Input
         const mainEmojiBtn = document.getElementById('mainEmojiBtn');
@@ -6149,7 +6364,7 @@
             return;
         }
 
-        const currentUserId = {{ auth()->id() }};
+        const currentUserId = {{ auth()->id() ?? 'null' }};
         const commentsHtml = comments.map(comment => `
                 <div class="comment" data-comment-id="${comment.id}">
                     <div class="comment-avatar">
@@ -6234,6 +6449,13 @@
 
     // Submit a new comment
     function submitComment(parentId = null) {
+        @guest
+        if (window.openGuestTrackingModal) {
+            window.openGuestTrackingModal('Sign up for a free account to join the discussion and share comments.');
+            return;
+        }
+        @endguest
+
         const commentInput = document.getElementById('commentInput');
         const commentText = commentInput.value.trim();
         const lessonId = @json($lesson["id"] ?? "");
@@ -6364,22 +6586,27 @@
                 const editContainer = document.createElement('div');
                 editContainer.className = 'inline-edit-container';
                 editContainer.innerHTML = `
-                    <input type="text" class="inline-edit-input" value="${currentText.replace(/"/g, '&quot;')}" />
-                    <button class="emoji-trigger-btn inline-emoji-btn" type="button" title="Insert Emoji">
-                        <svg width="24" height="24" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg">
-                            <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
-                                <g fill="currentColor" fill-rule="nonzero">
-                                    <path d="M17.5,12 C20.5375661,12 23,14.4624339 23,17.5 C23,20.5375661 20.5375661,23 17.5,23 C14.4624339,23 12,20.5375661 12,17.5 C12,14.4624339 14.4624339,12 17.5,12 Z M12.0000002,1.99896738 C17.523704,1.99896738 22.0015507,6.47681407 22.0015507,12.0005179 C22.0015507,12.2637452 21.9913819,12.5245975 21.9714157,12.7827034 C21.5335438,12.3671164 21.0376367,12.012094 20.4972374,11.7307716 C20.3551544,7.16057357 16.6051843,3.49896738 12.0000002,3.49896738 C7.30472352,3.49896738 3.49844971,7.30524119 3.49844971,12.0005179 C3.49844971,16.6060394 7.16059249,20.3562216 11.7317296,20.4979161 C12.0124658,21.0381559 12.3673338,21.5337732 12.7825138,21.9716342 C12.5247521,21.9918733 12.2635668,22.0020684 12.0000002,22.0020684 C6.47629639,22.0020684 1.99844971,17.5242217 1.99844971,12.0005179 C1.99844971,6.47681407 6.47629639,1.99896738 12.0000002,1.99896738 Z M17.5,13.9992349 L17.4101244,14.0072906 C17.2060313,14.0443345 17.0450996,14.2052662 17.0080557,14.4093593 L17,14.4992349 L16.9996498,16.9992349 L14.4976498,17 L14.4077742,17.0080557 C14.2036811,17.0450996 14.0427494,17.2060313 14.0057055,17.4101244 L13.9976498,17.5 L14.0057055,17.5898756 C14.0427494,17.7939687 14.2036811,17.9549004 14.4077742,17.9919443 L14.4976498,18 L17.0006498,17.9992349 L17.0011076,20.5034847 L17.0091633,20.5933603 C17.0462073,20.7974534 17.207139,20.9583851 17.411232,20.995429 L17.5011076,21.0034847 L17.5909833,20.995429 C17.7950763,20.9583851 17.956008,20.7974534 17.993052,20.5933603 L18.0011076,20.5034847 L18.0006498,17.9992349 L20.5045655,18 L20.5944411,17.9919443 C20.7985342,17.9549004 20.9594659,17.7939687 20.9965098,17.5898756 L21.0045655,17.5 L20.9965098,17.4101244 C20.9594659,17.2060313 20.7985342,17.0450996 20.5944411,17.0080557 L20.5045655,17 L17.9996498,16.9992349 L18,14.4992349 L17.9919443,14.4093593 C17.9549004,14.2052662 17.7939687,14.0443345 17.5898756,14.0072906 L17.5,13.9992349 Z M8.46174078,14.7838355 C9.12309331,15.6232213 10.0524954,16.1974014 11.0917655,16.4103066 C11.0312056,16.7638158 11,17.1282637 11,17.5 C11,17.6408778 11.0044818,17.7807089 11.0133105,17.9193584 C9.53812034,17.6766509 8.21128537,16.8896809 7.28351576,15.7121597 C7.02716611,15.3868018 7.08310832,14.9152347 7.40846617,14.6588851 C7.73382403,14.4025354 8.20539113,14.4584777 8.46174078,14.7838355 Z M9.00044779,8.75115873 C9.69041108,8.75115873 10.2497368,9.3104845 10.2497368,10.0004478 C10.2497368,10.6904111 9.69041108,11.2497368 9.00044779,11.2497368 C8.3104845,11.2497368 7.75115873,10.6904111 7.75115873,10.0004478 C7.75115873,9.3104845 8.3104845,8.75115873 9.00044779,8.75115873 Z M15.0004478,8.75115873 C15.6904111,8.75115873 16.2497368,9.3104845 16.2497368,10.0004478 C16.2497368,10.6904111 15.6904111,11.2497368 15.0004478,11.2497368 C14.3104845,11.2497368 13.7511587,10.6904111 13.7511587,10.0004478 C13.7511587,9.3104845 14.3104845,8.75115873 15.0004478,8.75115873 Z"></path>
-                                </g>
-                            </g>
-                        </svg>
-                    </button>
-                    <div class="emoji-picker-wrapper" style="top: 100%; right: 0;">
-                        <emoji-picker></emoji-picker>
-                    </div>
-                    <div class="inline-edit-actions">
-                        <button class="inline-edit-cancel" type="button">Cancel</button>
-                        <button class="inline-edit-save" type="button">Save</button>
+                    <div class="inline-edit-box">
+                        <textarea class="inline-edit-input" rows="2" placeholder="Edit your comment..."></textarea>
+                        <div class="inline-edit-footer">
+                            <div class="inline-edit-footer-left">
+                                <button class="emoji-trigger-btn inline-emoji-btn" type="button" title="Insert Emoji">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+                                        <line x1="9" y1="9" x2="9.01" y2="9"></line>
+                                        <line x1="15" y1="9" x2="15.01" y2="9"></line>
+                                    </svg>
+                                </button>
+                                <div class="emoji-picker-wrapper" style="top: 100%; left: 0;">
+                                    <emoji-picker></emoji-picker>
+                                </div>
+                            </div>
+                            <div class="inline-edit-actions">
+                                <button class="inline-edit-cancel" type="button">Cancel</button>
+                                <button class="inline-edit-save" type="button" disabled>Save</button>
+                            </div>
+                        </div>
                     </div>
                 `;
 
@@ -6387,6 +6614,16 @@
                 commentTextEl.insertAdjacentElement('afterend', editContainer);
 
                 const editInput = editContainer.querySelector('.inline-edit-input');
+                editInput.value = currentText;
+                setTimeout(() => {
+                    editInput.style.height = 'auto';
+                    editInput.style.height = Math.max(54, editInput.scrollHeight) + 'px';
+                }, 20);
+                editInput.addEventListener('input', function () {
+                    this.style.height = 'auto';
+                    this.style.height = Math.max(54, this.scrollHeight) + 'px';
+                });
+
                 const saveBtn = editContainer.querySelector('.inline-edit-save');
                 const cancelBtn = editContainer.querySelector('.inline-edit-cancel');
                 const editEmojiBtn = editContainer.querySelector('.emoji-trigger-btn');
@@ -6439,23 +6676,27 @@
                 });
 
                 // Cancel edit
-                cancelBtn.addEventListener('click', function (e) {
+                const handleCancel = (e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     if (editEmojiWrapper) editEmojiWrapper.classList.remove('active');
                     editContainer.remove();
                     commentTextEl.style.display = '';
                     commentActionsEl.style.display = '';
-                });
+                };
+                cancelBtn.addEventListener('click', handleCancel);
+                cancelBtn.addEventListener('touchend', handleCancel);
 
                 // Save edit
-                saveBtn.addEventListener('click', function (e) {
+                const handleSave = (e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     if (saveBtn.disabled) return;
                     if (editEmojiWrapper) editEmojiWrapper.classList.remove('active');
                     submitCommentEdit(commentId, editInput, editContainer, commentTextEl, commentActionsEl);
-                });
+                };
+                saveBtn.addEventListener('click', handleSave);
+                saveBtn.addEventListener('touchend', handleSave);
 
                 // Save on Enter
                 editInput.addEventListener('keypress', function (e) {
@@ -6570,16 +6811,26 @@
                 });
 
                 // Cancel reply
-                replyCancelBtn.addEventListener('click', function () {
+                const handleReplyCancel = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (replyEmojiWrapper) replyEmojiWrapper.classList.remove('active');
                     replyContainer.remove();
-                });
+                };
+                replyCancelBtn.addEventListener('click', handleReplyCancel);
+                replyCancelBtn.addEventListener('touchend', handleReplyCancel);
 
                 // Submit reply
-                replySubmitBtn.addEventListener('click', function () {
+                const handleReplySubmit = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
                     if (replyInput.value.trim().length > 0) {
+                        if (replyEmojiWrapper) replyEmojiWrapper.classList.remove('active');
                         submitInlineReply(commentId, replyInput, replyContainer);
                     }
-                });
+                };
+                replySubmitBtn.addEventListener('click', handleReplySubmit);
+                replySubmitBtn.addEventListener('touchend', handleReplySubmit);
 
                 // Submit on Enter
                 replyInput.addEventListener('keypress', function (e) {
@@ -6647,25 +6898,34 @@
         inputEl.disabled = true;
 
         fetch(`/dashboard/comment/${commentId}`, {
-            method: 'PUT',
+            method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
+                'X-HTTP-Method-Override': 'PUT',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             },
-            body: JSON.stringify({ content: newContent })
+            body: JSON.stringify({
+                content: newContent,
+                comment: newContent,
+                _method: 'PUT'
+            })
         })
-            .then(response => {
+            .then(async response => {
+                const isJson = response.headers.get('content-type')?.includes('application/json');
+                const data = isJson ? await response.json() : null;
                 if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    const errorMsg = data?.message || `HTTP ${response.status}: ${response.statusText}`;
+                    throw new Error(errorMsg);
                 }
-                return response.json();
+                return data;
             })
             .then(data => {
-                if (data.success) {
+                if (data && data.success) {
                     containerEl.remove();
-                    textEl.textContent = newContent;
+                    const updatedContent = data.comment?.content || newContent;
+                    textEl.textContent = updatedContent;
                     textEl.style.display = '';
                     actionsEl.style.display = '';
 
@@ -6678,17 +6938,25 @@
                         header.appendChild(badge);
                     }
 
+                    // Add highlight pulse animation to the edited comment
+                    const commentEl = textEl.closest('.comment');
+                    if (commentEl) {
+                        commentEl.classList.remove('comment-just-edited');
+                        void commentEl.offsetWidth; // trigger reflow
+                        commentEl.classList.add('comment-just-edited');
+                    }
+
                     // Update teaser snippet if this was the first comment
                     const commentsCard = document.getElementById('commentsCard');
                     const firstCommentEl = commentsCard ? commentsCard.querySelector('.comment') : null;
-                    if (firstCommentEl && firstCommentEl.querySelector(`[data-comment-id="${commentId}"]`)) {
+                    if (firstCommentEl && (firstCommentEl.getAttribute('data-comment-id') == commentId || firstCommentEl.querySelector(`[data-comment-id="${commentId}"]`))) {
                         const teaserText = document.querySelector('.teaser-comment-text');
-                        if (teaserText) teaserText.textContent = newContent;
+                        if (teaserText) teaserText.textContent = updatedContent;
                     }
 
                     showSuccessMessage('Comment updated successfully!');
                 } else {
-                    alert(data.message || 'Failed to update comment');
+                    alert(data?.message || 'Failed to update comment');
                     saveBtn.textContent = 'Save';
                     saveBtn.disabled = false;
                     inputEl.disabled = false;
@@ -6696,7 +6964,7 @@
             })
             .catch(error => {
                 console.error('Error updating comment:', error);
-                alert('Failed to update comment. Please try again.');
+                alert(error.message || 'Failed to update comment. Please try again.');
                 saveBtn.textContent = 'Save';
                 saveBtn.disabled = false;
                 inputEl.disabled = false;
@@ -6879,7 +7147,8 @@
         document.body.classList.remove('drawer-lock-scroll');
 
         const emojiWrapper = document.getElementById('mainEmojiPickerWrapper');
-        if (emojiWrapper) emojiWrapper.classList.remove('open');
+        if (emojiWrapper) emojiWrapper.classList.remove('open', 'active');
+        document.querySelectorAll('.emoji-picker-wrapper.active').forEach(p => p.classList.remove('active'));
     }
 
     function updateTeaserSnippet(comments) {
@@ -6945,17 +7214,23 @@
 
         // Mobile Close Button
         if (closeBtn) {
-            closeBtn.addEventListener('click', function (e) {
+            const handleClose = (e) => {
+                e.preventDefault();
                 e.stopPropagation();
                 closeCommentsDrawer();
-            });
+            };
+            closeBtn.addEventListener('click', handleClose);
+            closeBtn.addEventListener('touchend', handleClose);
         }
 
         // Mobile Backdrop Click to Close
         if (backdrop) {
-            backdrop.addEventListener('click', function () {
+            const handleBackdrop = (e) => {
+                e.preventDefault();
                 closeCommentsDrawer();
-            });
+            };
+            backdrop.addEventListener('click', handleBackdrop);
+            backdrop.addEventListener('touchend', handleBackdrop);
         }
 
         // Swipe Down on Handle to Dismiss
@@ -7388,6 +7663,13 @@
 
         // Toggle editor visibility
         function toggleNotesEditor() {
+            @guest
+            if (window.openGuestTrackingModal) {
+                window.openGuestTrackingModal('Sign up for a free account to take, format, and save your personal study notes while watching lessons.');
+                return;
+            }
+            @endguest
+
             isEditorOpen = !isEditorOpen;
 
             if (isEditorOpen) {
@@ -7784,6 +8066,13 @@
             e.preventDefault();
             e.stopPropagation();
 
+            @guest
+            if (window.openGuestTrackingModal) {
+                window.openGuestTrackingModal('Sign up for a free account to bookmark and organize your favorite lessons.');
+                return;
+            }
+            @endguest
+
             console.log('Save button clicked');
 
             const isSaved = this.dataset.saved === 'true';
@@ -8074,18 +8363,47 @@
     }
 
     function showSuccessMessage(message) {
-        const successDiv = document.createElement('div');
-        successDiv.className = 'success-message';
-        successDiv.innerHTML = `
-                <i class="fas fa-check-circle"></i>
-                ${message}
-            `;
+        // Remove any existing toast
+        document.querySelectorAll('.digilearn-toast, .success-message').forEach(el => el.remove());
 
-        document.body.appendChild(successDiv);
+        const toast = document.createElement('div');
+        toast.className = 'digilearn-toast';
+        toast.setAttribute('role', 'alert');
+        toast.innerHTML = `
+            <div class="toast-content">
+                <div class="toast-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </div>
+                <span class="toast-message">${message}</span>
+            </div>
+            <button class="toast-close" type="button" aria-label="Dismiss notification">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        `;
 
-        setTimeout(() => {
-            successDiv.remove();
-        }, 3000);
+        document.body.appendChild(toast);
+
+        const dismiss = () => {
+            toast.classList.add('toast-hiding');
+            setTimeout(() => {
+                if (toast.parentNode) toast.remove();
+            }, 250);
+        };
+
+        const closeBtn = toast.querySelector('.toast-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dismiss();
+            });
+        }
+
+        setTimeout(dismiss, 3500);
     }
 
     function showResourceAvailabilityMessage(type) {
@@ -9176,7 +9494,7 @@
                 });
             }
         });
-    });
 </script>
+@include('components.guest-tracking-prompt-modal')
 @include('components.search-autocomplete')
 @endsection

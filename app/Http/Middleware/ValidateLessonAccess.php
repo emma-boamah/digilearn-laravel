@@ -37,8 +37,13 @@ class ValidateLessonAccess
     
     private function canUserAccessLesson($user, $lesson): bool
     {
+        // Global Free Access Mode bypass
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return true;
+        }
+
         // Superuser bypass
-        if ($user->is_superuser) {
+        if ($user && $user->is_superuser) {
             return true;
         }
         

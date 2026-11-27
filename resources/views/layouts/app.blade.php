@@ -617,8 +617,10 @@
                                 class="{{ request()->routeIs('home') ? 'active' : '' }}">Home</a>
                             <a href="{{ route('about') }}"
                                 class="{{ request()->routeIs('about') ? 'active' : '' }}">About Us</a>
+                            @if(\App\Models\PlatformSetting::isSubscriptionEnabled())
                             <a href="{{ route('pricing') }}"
                                 class="{{ request()->routeIs('pricing') ? 'active' : '' }}">Pricing</a>
+                            @endif
                             <a href="{{ route('contact') }}"
                                 class="{{ request()->routeIs('contact') ? 'active' : '' }}">Contact</a>
                         </nav>
@@ -725,7 +727,9 @@
                 <div id="mobile-menu">
                     <a href="{{ route('home', ['show_home' => 'true']) }}" class="mobile-menu-item">Home</a>
                     <a href="{{ route('about') }}" class="mobile-menu-item">About Us</a>
+                    @if(\App\Models\PlatformSetting::isSubscriptionEnabled())
                     <a href="{{ route('pricing') }}" class="mobile-menu-item">Pricing</a>
+                    @endif
                     <a href="{{ route('contact') }}" class="mobile-menu-item">Contact</a>
                     @auth
                         <a href="{{ route('dashboard.main') }}" class="mobile-menu-item"

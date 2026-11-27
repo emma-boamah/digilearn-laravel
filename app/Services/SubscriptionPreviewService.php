@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class SubscriptionPreviewService
 {
-    public function processRelatedLessons(array $lessons, User $user): array
+    public function processRelatedLessons(array $lessons, ?User $user): array
     {
         foreach ($lessons as &$lesson) {
             $lesson['access_info'] = $this->determineAccessLevel($lesson, $user);
@@ -36,10 +36,19 @@ class SubscriptionPreviewService
         return $lessons;
     }
     
-    private function determineAccessLevel(array $lesson, User $user): array
+    private function determineAccessLevel(array $lesson, ?User $user): array
     {
+        // Global Free Access Mode: all lessons have full access
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return [
+                'level' => 'full',
+                'reason' => 'free_access_mode',
+                'restricted_fields' => []
+            ];
+        }
+
         // Superuser bypass
-        if ($user->is_superuser) {
+        if ($user && $user->is_superuser) {
             return [
                 'level' => 'full',
                 'reason' => 'superuser',

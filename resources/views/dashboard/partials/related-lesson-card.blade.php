@@ -227,7 +227,7 @@
             <div class="lesson-duration">{{ $duration }}</div>
         @endif
         
-        @if($isPreview)
+        @if($isPreview && \App\Models\PlatformSetting::isSubscriptionEnabled())
             <div class="premium-badge">Upgrade</div>
             <div class="premium-lock-overlay">
                 <div class="lock-icon-circle">
