@@ -373,6 +373,17 @@ class DashboardController extends Controller
         if (!$selectedLevelGroup) {
             // Fallback to session for backward compatibility
             $selectedLevelGroup = session('selected_level_group');
+            
+            // If still empty but a grade query parameter is passed (e.g. ?grade=Primary 1), infer level group from grade
+            if (!$selectedLevelGroup && $request->filled('grade')) {
+                $requestedGradeTitle = $request->query('grade');
+                $matchingLevel = \App\Models\Level::where('title', $requestedGradeTitle)->first();
+                if ($matchingLevel && $matchingLevel->levelGroup) {
+                    $selectedLevelGroup = $matchingLevel->levelGroup->slug;
+                    session(['selected_level_group' => $selectedLevelGroup]);
+                }
+            }
+
             if (!$selectedLevelGroup) {
                 return redirect()->route('dashboard.level-selection');
             }
@@ -841,8 +852,13 @@ class DashboardController extends Controller
      */
     private function filterLessonsBySubscription($user, $lessons)
     {
+        // Global Free Access Mode: return all lessons for all users and guests
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return $lessons;
+        }
+
         // Superuser has access to all lessons
-        if ($user->is_superuser) {
+        if ($user && $user->is_superuser) {
             Log::info('Full lesson access granted for superuser', [
                 'user_id' => $user->id,
                 'total_lessons' => count($lessons),
@@ -852,7 +868,7 @@ class DashboardController extends Controller
         }
 
         // If user has unlimited content access, return all lessons
-        if ($user->hasUnlimitedContentAccess()) {
+        if ($user && method_exists($user, 'hasUnlimitedContentAccess') && $user->hasUnlimitedContentAccess()) {
             Log::info('Full lesson access granted', [
                 'user_id' => $user->id,
                 'total_lessons' => count($lessons),
@@ -862,13 +878,13 @@ class DashboardController extends Controller
             return $lessons;
         }
 
-        // Limit free users to first 2 lessons
+        // Limit free or guest users to first 2 lessons
         $filteredLessons = array_slice($lessons, 0, 2);
         Log::info('Lessons filtered for limited user', [
-            'user_id' => $user->id,
+            'user_id' => $user?->id ?? 'guest',
             'total_lessons' => count($lessons),
             'filtered_to' => count($filteredLessons),
-            'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'none',
+            'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? 'none',
             'timestamp' => now()->toISOString()
         ]);
         return $filteredLessons;
@@ -879,17 +895,22 @@ class DashboardController extends Controller
      */
     private function filterCoursesBySubscription($user, $courses)
     {
+        // Global Free Access Mode: return all courses
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return $courses;
+        }
+
         // Superuser has access to all courses
-        if ($user->is_superuser) {
+        if ($user && $user->is_superuser) {
             return $courses;
         }
 
         // If user has unlimited content access, return all courses
-        if ($user->hasUnlimitedContentAccess()) {
+        if ($user && method_exists($user, 'hasUnlimitedContentAccess') && $user->hasUnlimitedContentAccess()) {
             return $courses;
         }
 
-        // Limit free users to first 2 courses
+        // Limit free or guest users to first 2 courses
         return array_slice($courses, 0, 2);
     }
 
