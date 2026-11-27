@@ -58,26 +58,47 @@
                     <div class="space-y-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                            <input type="password" 
-                                   id="current-password"
-                                   placeholder="Enter current password"
-                                   class="block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <div class="relative">
+                                <input type="password" 
+                                       id="current-password"
+                                       placeholder="Enter current password"
+                                       class="block w-full pl-4 pr-10 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                <button type="button" onclick="togglePasswordVisibility('current-password', this)"
+                                        class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition focus:outline-none"
+                                        title="Show/Hide Password" aria-label="Toggle password visibility">
+                                    <i class="fas fa-eye text-sm"></i>
+                                </button>
+                            </div>
                         </div>
                         
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">New Password</label>
-                            <input type="password" 
-                                   id="new-password"
-                                   placeholder="Enter new password"
-                                   class="block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <div class="relative">
+                                <input type="password" 
+                                       id="new-password"
+                                       placeholder="Enter new password"
+                                       class="block w-full pl-4 pr-10 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                <button type="button" onclick="togglePasswordVisibility('new-password', this)"
+                                        class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition focus:outline-none"
+                                        title="Show/Hide Password" aria-label="Toggle password visibility">
+                                    <i class="fas fa-eye text-sm"></i>
+                                </button>
+                            </div>
                         </div>
                         
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
-                            <input type="password" 
-                                   id="confirm-password"
-                                   placeholder="Confirm new password"
-                                   class="block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <div class="relative">
+                                <input type="password" 
+                                       id="confirm-password"
+                                       placeholder="Confirm new password"
+                                       class="block w-full pl-4 pr-10 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                <button type="button" onclick="togglePasswordVisibility('confirm-password', this)"
+                                        class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition focus:outline-none"
+                                        title="Show/Hide Password" aria-label="Toggle password visibility">
+                                    <i class="fas fa-eye text-sm"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -211,5 +232,24 @@
         document.getElementById('new-password').value = '';
         document.getElementById('confirm-password').value = '';
     });
+
+    function togglePasswordVisibility(inputId, btn) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+        const icon = btn.querySelector('i');
+        if (input.type === 'password') {
+            input.type = 'text';
+            if (icon) {
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            }
+        } else {
+            input.type = 'password';
+            if (icon) {
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+    }
 </script>
 @endsection

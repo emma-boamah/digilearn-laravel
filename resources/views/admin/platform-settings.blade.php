@@ -137,8 +137,15 @@
             <label for="adminAuthPassword" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
                 Enter your Admin Password to authorize:
             </label>
-            <input type="password" id="adminAuthPassword" autocomplete="current-password" placeholder="••••••••••••"
-                   class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            <div class="relative">
+                <input type="password" id="adminAuthPassword" autocomplete="current-password" placeholder="••••••••••••"
+                       class="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <button type="button" onclick="togglePasswordVisibility('adminAuthPassword', this)" 
+                        class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition focus:outline-none"
+                        title="Show/Hide Password" aria-label="Toggle password visibility">
+                    <i class="fas fa-eye text-sm"></i>
+                </button>
+            </div>
             <div id="modalErrorMsg" class="text-xs text-red-600 dark:text-red-400 mt-1.5 hidden font-semibold"></div>
         </div>
 
@@ -199,6 +206,25 @@ function promptModeChange(el) {
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     passwordInput.focus();
+}
+
+function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const icon = btn.querySelector('i');
+    if (input.type === 'password') {
+        input.type = 'text';
+        if (icon) {
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        }
+    } else {
+        input.type = 'password';
+        if (icon) {
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
 }
 
 function cancelModeModal() {
