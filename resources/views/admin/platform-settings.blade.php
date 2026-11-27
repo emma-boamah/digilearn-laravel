@@ -135,10 +135,10 @@
 
         <div class="mb-5">
             <label for="adminAuthPassword" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                Enter your Admin Password to authorize:
+                Enter your Superuser Password (Secondary Key) or Recovery Code to authorize:
             </label>
             <div class="relative">
-                <input type="password" id="adminAuthPassword" autocomplete="current-password" placeholder="••••••••••••"
+                <input type="password" id="adminAuthPassword" autocomplete="current-password" placeholder="Password or Recovery Code"
                        class="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 <button type="button" onclick="togglePasswordVisibility('adminAuthPassword', this)" 
                         class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition focus:outline-none"

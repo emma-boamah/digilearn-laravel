@@ -164,7 +164,10 @@
         const formData = new FormData();
         if (newEmail) formData.append('email', newEmail);
         if (currentPassword) formData.append('current_password', currentPassword);
-        if (newPassword) formData.append('new_password', newPassword);
+        if (newPassword) {
+            formData.append('new_password', newPassword);
+            formData.append('new_password_confirmation', confirmPassword);
+        }
         
         fetch('{{ route("admin.credentials.update") }}', {
             method: 'POST',

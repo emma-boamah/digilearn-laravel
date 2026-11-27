@@ -7009,9 +7009,33 @@ class AdminController extends Controller
         ]);
 
         $admin = Auth::user();
+        $inputAuth = trim($request->password);
+        $isAuthorized = false;
 
-        // Verify admin password
-        if (!\Illuminate\Support\Facades\Hash::check($request->password, $admin->password)) {
+        // 1. Verify against superuser account password (the Secondary Security Key)
+        if (\Illuminate\Support\Facades\Hash::check($inputAuth, $admin->password)) {
+            $isAuthorized = true;
+        }
+
+        // 2. Also allow any valid superuser recovery code
+        if (!$isAuthorized) {
+            $recoveryCode = \App\Models\SuperuserRecoveryCode::where('code', $inputAuth)
+                ->where('user_id', $admin->id)
+                ->first();
+
+            if ($recoveryCode) {
+                $isAuthorized = true;
+                // Log and consume recovery code
+                Log::channel('security')->info('recovery_code_used_for_platform_mode_toggle', [
+                    'admin_id' => $admin->id,
+                    'code' => $inputAuth,
+                    'ip' => request()->ip(),
+                ]);
+                $recoveryCode->delete();
+            }
+        }
+
+        if (!$isAuthorized) {
             Log::channel('security')->warning('failed_subscription_mode_toggle_password', [
                 'admin_id' => $admin->id,
                 'ip' => request()->ip(),
@@ -7020,7 +7044,7 @@ class AdminController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Incorrect password. Authorization failed.'
+                'message' => 'Incorrect password or recovery code. Authorization failed.'
             ], 422);
         }
 
