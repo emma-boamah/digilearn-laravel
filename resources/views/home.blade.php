@@ -2659,7 +2659,7 @@ $jsonLd = [
     </section> -->
 
     <!-- Pricing Plans -->
-    <!-- Pricing Plans -->
+    @if(\App\Models\PlatformSetting::isSubscriptionEnabled())
     <section class="pricing-section bg-white" aria-labelledby="pricing-title">
         <div class="container">
             <!-- Pricing Header -->
@@ -2780,6 +2780,7 @@ $jsonLd = [
             </div>
         </div>
     </section>
+    @endif
 
     <!-- FAQ Section -->
     <section class="faq-section bg-red" aria-labelledby="faq-title">
