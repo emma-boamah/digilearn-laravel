@@ -59,26 +59,27 @@ class DashboardController extends Controller
         $user = Auth::user();
         $isChanging = $request->get('changing', false) || $request->route()->getName() === 'dashboard.change-level';
 
-        // Verify user authentication
-        if (!$user) {
+        // Verify user authentication (unless in global Free Access Mode)
+        $isFreeMode = !\App\Models\PlatformSetting::isSubscriptionEnabled();
+        if (!$user && !$isFreeMode) {
             return redirect()->route('login');
         }
 
         // Get subscription details
-        $currentSubscription = $user->currentSubscription;
+        $currentSubscription = $user?->currentSubscription;
         $hasActiveSubscription = $currentSubscription && $currentSubscription->isActive();
         $isInTrial = $currentSubscription && $currentSubscription->isInTrial();
         $currentPlanName = $currentSubscription->pricingPlan->name ?? null;
 
-
         // Check if user is superuser (bypass all restrictions)
-        $isSuperUser = $user->is_superuser;
+        $isSuperUser = (bool) ($user?->is_superuser);
 
         Log::channel('security')->info($isChanging ? 'change_level_accessed' : 'level_selection_accessed', [
-            'user_id' => $user->id,
+            'user_id' => $user?->id ?? 'guest',
             'has_subscription' => $hasActiveSubscription,
             'is_trial' => $isInTrial,
             'is_superuser' => $isSuperUser,
+            'is_free_mode' => $isFreeMode,
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);
@@ -89,7 +90,7 @@ class DashboardController extends Controller
         // Check access for each level group with enhanced validation
         $accessInfo = [];
         foreach ($levels as $level) {
-            $accessInfo[$level['id']] = $this->hasEnhancedAccessToLevelGroup($user, $level['id'], $isSuperUser);
+            $accessInfo[$level['id']] = $isFreeMode ? true : $this->hasEnhancedAccessToLevelGroup($user, $level['id'], $isSuperUser);
         }
 
         return view('dashboard.level-selection', compact('levels', 'hasActiveSubscription', 'isInTrial', 'accessInfo', 'isSuperUser', 'pricingPlans', 'currentPlanName'))->with('isChanging', $isChanging);
@@ -237,6 +238,19 @@ class DashboardController extends Controller
         }
 
         $gradeToSet = $requestedGrade ?: $lowestGrade;
+        $gradeTitle = $this->convertLevelFormat($gradeToSet);
+
+        // If guest user in Free Access Mode, store in session and redirect
+        if (!$user) {
+            session([
+                'selected_level_group' => $groupId,
+                'selected_grade' => $gradeToSet,
+            ]);
+
+            return redirect()->route('dashboard.digilearn', ['grade' => $gradeTitle])
+                ->with('success', 'Level selected successfully!');
+        }
+
         $user->update(['grade' => $gradeToSet]);
 
         // Deactivate previous active progress
@@ -286,7 +300,6 @@ class DashboardController extends Controller
         ]);
 
         // For all levels including university, redirect to digilearn with the grade title for tab activation
-        $gradeTitle = $this->convertLevelFormat($gradeToSet);
         return redirect()->route('dashboard.digilearn', ['grade' => $gradeTitle])
             ->with('success', 'Level selected successfully!');
     }
@@ -355,7 +368,7 @@ class DashboardController extends Controller
         $user = Auth::user();
         $levelGroups = LevelGroup::active()->with('levels')->orderBy('display_order')->get();
         $context = $request->query('context', 'all');
-        $selectedLevelGroup = $request->query('level_group', $user->current_level_group);
+        $selectedLevelGroup = $request->query('level_group', $user?->current_level_group);
 
         if (!$selectedLevelGroup) {
             // Fallback to session for backward compatibility
@@ -729,6 +742,16 @@ class DashboardController extends Controller
      */
     private function hasAccessToLevelGroup($user, $groupId)
     {
+        // Free Access Mode bypass - all content is open to all users and guests
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return true;
+        }
+
+        // Guest user in subscription mode cannot access
+        if (!$user) {
+            return false;
+        }
+
         // Superuser has access to all groups
         if ($user->is_superuser) {
             Log::info('Level group access granted: superuser', [

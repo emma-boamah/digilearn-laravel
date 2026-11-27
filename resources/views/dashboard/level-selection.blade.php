@@ -90,7 +90,7 @@ $isFromLessonView = $referrer && str_contains($referrer, '/dashboard/lesson/');
                         data-level-id="{{ $level['id'] }}"
                         data-level-title="{{ $level['title'] }}"
                         data-level-grades="{{ json_encode($level['levels'] ?? $level['years'] ?? []) }}"
-                        data-user-grade="{{ Auth::user()->grade }}">
+                        data-user-grade="{{ Auth::user()?->grade ?? '' }}">
                         <span>Enter Group</span>
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

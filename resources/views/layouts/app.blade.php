@@ -733,19 +733,19 @@
                                 </button>
 
                                 <div class="guest-dropdown-menu" id="publicGuestDropdown"
-                                    style="position: absolute; right: 0; top: 100%; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 0.75rem; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15); min-width: 210px; display: none; z-index: 50; margin-top: 0.5rem; overflow: hidden;">
-                                    <div style="padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.02);">
-                                        <div style="font-weight: 600; font-size: 0.85rem; color: var(--text-main);">Welcome to DigiLearn</div>
-                                        <div style="font-size: 0.75rem; color: var(--text-muted);">Sign in to save your learning progress</div>
+                                    style="position: absolute; right: 0; top: 100%; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 0.85rem; box-shadow: 0 14px 35px -5px rgba(0, 0, 0, 0.2); min-width: 290px; width: 290px; display: none; z-index: 50; margin-top: 0.5rem; overflow: hidden;">
+                                    <div style="padding: 1.1rem 1.25rem; border-bottom: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.02);">
+                                        <div style="font-weight: 600; font-size: 0.92rem; color: var(--text-main);">Welcome to DigiLearn</div>
+                                        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">Sign in to save study notes &amp; track learning progress</div>
                                     </div>
-                                    <a href="{{ route('login') }}" class="dropdown-item">
+                                    <a href="{{ route('login') }}" class="dropdown-item" style="padding: 0.85rem 1.25rem;">
                                         <svg class="dropdown-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                 d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
                                         </svg>
                                         Log In
                                     </a>
-                                    <a href="{{ route('signup') }}" class="dropdown-item" style="color: var(--secondary-blue); font-weight: 600;">
+                                    <a href="{{ route('signup') }}" class="dropdown-item" style="color: var(--secondary-blue); font-weight: 600; padding: 0.85rem 1.25rem;">
                                         <svg class="dropdown-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: var(--secondary-blue);">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                 d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
@@ -757,7 +757,7 @@
                         @endauth
 
                         <!-- Learning Hub Button on the far right -->
-                        <a href="{{ route('dashboard.main') }}" class="btn btn-primary learning-hub-btn">
+                        <a href="{{ route('dashboard.digilearn') }}" class="btn btn-primary learning-hub-btn">
                             Learning Hub
                         </a>
 
@@ -778,7 +778,7 @@
 
                 <!-- Mobile menu -->
                 <div id="mobile-menu">
-                    <a href="{{ route('dashboard.main') }}" class="mobile-menu-item"
+                    <a href="{{ route('dashboard.digilearn') }}" class="mobile-menu-item"
                         style="background: var(--secondary-blue); color: #ffffff !important; border-color: var(--secondary-blue);">
                         Learning Hub
                     </a>

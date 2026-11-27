@@ -253,16 +253,21 @@ Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
 
+// Level selection and learning routes (Accessible to authenticated users or guests in Free Access Mode)
+Route::middleware(['subscribed'])->group(function () {
+    Route::get('/dashboard/level-selection', [DashboardController::class, 'levelSelection'])->name('dashboard.level-selection');
+    Route::get('/dashboard/level-group/{groupId}', [DashboardController::class, 'showLevelGroup'])->name('dashboard.level-group');
+    Route::post('/dashboard/select-level-group/{groupId}', [DashboardController::class, 'selectLevelGroup'])->name('dashboard.select-level-group');
+    Route::get('/dashboard/digilearn', [DashboardController::class, 'digilearn'])->name('dashboard.digilearn');
+    Route::get('/dashboard/load-more-lessons', [DashboardController::class, 'loadMoreLessons'])->name('dashboard.load-more-lessons');
+});
+
 /*
  |--------------------------------------------------------------------------
  | Dashboard Routes (Authenticated Users)
  |--------------------------------------------------------------------------
  */
 Route::middleware(['auth'])->group(function () {
-    // Level selection and dashboard - unified method handles both initial selection and changes
-    Route::get('/dashboard/level-selection', [DashboardController::class, 'levelSelection'])->name('dashboard.level-selection');
-    Route::get('/dashboard/level-group/{groupId}', [DashboardController::class, 'showLevelGroup'])->name('dashboard.level-group');
-    Route::post('/dashboard/select-level-group/{groupId}', [DashboardController::class, 'selectLevelGroup'])->name('dashboard.select-level-group');
     Route::get('/dashboard/main', [DashboardController::class, 'main'])->name('dashboard.main');
     Route::get('/dashboard/change-level', [DashboardController::class, 'levelSelection'])->name('dashboard.change-level');
 
@@ -399,8 +404,6 @@ Route::middleware(['auth'])->group(function () {
     // Restricted Premium Routes (Subscribed only)
     Route::middleware(['subscribed'])->group(
         function () {
-            Route::get('/dashboard/digilearn', [DashboardController::class, 'digilearn'])->name('dashboard.digilearn');
-            Route::get('/dashboard/load-more-lessons', [DashboardController::class, 'loadMoreLessons'])->name('dashboard.load-more-lessons');
             Route::get('/dashboard/personalized', [DashboardController::class, 'personalized'])->name('dashboard.personalized');
             Route::get('/dashboard/shop', [DashboardController::class, 'shop'])->name('dashboard.shop');
             Route::get('/dashboard/library', [DocumentController::class, 'index'])->name('dashboard.library');
@@ -699,6 +702,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
             // Platform Settings (Commission & Payout Config)
             Route::get('/platform-settings', [AdminController::class, 'platformSettings'])->name('platform-settings.index');
             Route::post('/platform-settings', [AdminController::class, 'updatePlatformSettings'])->name('platform-settings.update');
+            Route::post('/platform-settings/toggle-subscription-mode', [AdminController::class, 'toggleSubscriptionMode'])->name('platform-settings.toggle-mode');
 
             // Hero Banner Carousel Management
             Route::prefix('hero-banners')->name('hero-banners.')->group(function () {

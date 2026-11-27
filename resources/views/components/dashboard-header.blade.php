@@ -2095,6 +2095,7 @@
             </svg>
         </button>
 
+        @auth
         <!-- Notification dropdown in the header -->
         <div class="notification-dropdown">
             <button class="notification-btn" id="notificationButton" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
@@ -2173,6 +2174,58 @@
                 </div>
             </div>
         </div>
+        @else
+        <!-- Guest Sign In Dropdown -->
+        <div class="user-dropdown" style="position: relative;">
+            <button class="user-avatar-btn" id="guestHeaderDropdownToggle" style="width: auto; height: 36px; padding: 0 12px; border-radius: 9999px; background: transparent; border: 1px solid var(--border-color, #e2e8f0); color: var(--text-main, #0f172a); font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+                <span>Sign In</span>
+            </button>
+
+            <div class="user-dropdown-menu" id="guestHeaderDropdownMenu" style="min-width: 260px; right: 0; left: auto;">
+                <div class="user-dropdown-header" style="background: rgba(0,0,0,0.02); padding: 12px 16px;">
+                    <div class="user-name" style="font-size: 0.9rem;">Welcome, Guest!</div>
+                    <div class="user-email" style="font-size: 0.78rem;">Sign in to save study notes &amp; track progress</div>
+                </div>
+                <div class="user-dropdown-body">
+                    <a href="{{ route('login') }}" class="dropdown-item">
+                        <svg class="dropdown-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                        </svg>
+                        Log In
+                    </a>
+                    <a href="{{ route('signup') }}" class="dropdown-item" style="color: var(--secondary-blue, #2563eb); font-weight: 600;">
+                        <svg class="dropdown-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: var(--secondary-blue, #2563eb);">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                        </svg>
+                        Create Free Account
+                    </a>
+                </div>
+            </div>
+        </div>
+        <script nonce="{{ request()->attributes->get('csp_nonce') }}">
+            document.addEventListener('DOMContentLoaded', function () {
+                const gToggle = document.getElementById('guestHeaderDropdownToggle');
+                const gMenu = document.getElementById('guestHeaderDropdownMenu');
+                if (gToggle && gMenu) {
+                    gToggle.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        gMenu.classList.toggle('active');
+                    });
+                    document.addEventListener('click', function (e) {
+                        if (!gToggle.contains(e.target) && !gMenu.contains(e.target)) {
+                            gMenu.classList.remove('active');
+                        }
+                    });
+                }
+            });
+        </script>
+        @endauth
     </div>
 </div>
 

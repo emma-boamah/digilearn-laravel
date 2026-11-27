@@ -6999,6 +6999,60 @@ class AdminController extends Controller
     }
 
     /**
+     * Toggle platform subscription/monetization mode with admin password verification.
+     */
+    public function toggleSubscriptionMode(Request $request)
+    {
+        $request->validate([
+            'enabled' => 'required|boolean',
+            'password' => 'required|string',
+        ]);
+
+        $admin = Auth::user();
+
+        // Verify admin password
+        if (!\Illuminate\Support\Facades\Hash::check($request->password, $admin->password)) {
+            Log::channel('security')->warning('failed_subscription_mode_toggle_password', [
+                'admin_id' => $admin->id,
+                'ip' => request()->ip(),
+                'timestamp' => now()->toISOString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Incorrect password. Authorization failed.'
+            ], 422);
+        }
+
+        $newMode = (bool) $request->input('enabled');
+        \App\Models\PlatformSetting::setValue(
+            'subscriptions_enabled',
+            $newMode,
+            'boolean',
+            'Global platform subscription/monetization requirement toggle',
+            $admin->id
+        );
+
+        Log::channel('security')->info('subscription_mode_toggled', [
+            'admin_id' => $admin->id,
+            'new_mode' => $newMode ? 'subscription_mode' : 'free_mode',
+            'ip' => request()->ip(),
+            'timestamp' => now()->toISOString()
+        ]);
+
+        $message = $newMode
+            ? 'Switched to Subscription Mode. Content paywalls and pricing plans are now active.'
+            : 'Switched to Free Access Mode. All learning content is now free and open for all users and guests!';
+
+        return response()->json([
+            'success' => true,
+            'subscriptions_enabled' => $newMode,
+            'mode_title' => $newMode ? 'Subscription Mode' : 'Free Access Mode',
+            'message' => $message
+        ]);
+    }
+
+    /**
      * Store a batch package of uploaded content (Videos, Documents, Quizzes, PDF Quizzes).
      */
     public function storeBatchContents(Request $request)
