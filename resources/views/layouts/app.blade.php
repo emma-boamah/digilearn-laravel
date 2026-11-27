@@ -263,6 +263,26 @@
             }
         }
 
+        .guest-dropdown-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 0.95rem;
+            border-radius: var(--border-radius-full);
+            background: transparent;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .guest-dropdown-btn:hover {
+            background-color: var(--border-color);
+            color: var(--secondary-blue);
+        }
+
         .dropdown-item {
             display: flex;
             align-items: center;
@@ -644,10 +664,6 @@
                         </button>
 
                         @auth
-                            <a href="{{ route('dashboard.main') }}" class="btn btn-primary" style="margin-right: 1rem;">
-                                Learning Hub
-                            </a>
-
                             <div class="user-dropdown" style="position: relative; display: inline-block;">
                                 <button class="user-avatar-header" id="userDropdownToggle"
                                     style="border: none; background: none; cursor: pointer; padding: 0;">
@@ -704,9 +720,46 @@
                                 </div>
                             </div>
                         @else
-                            <a href="{{ route('login') }}" class="btn btn-outline">Login</a>
-                            <a href="{{ route('signup') }}" class="btn btn-primary">Sign Up Free</a>
+                            <div class="guest-dropdown" style="position: relative; display: inline-block;">
+                                <button type="button" class="guest-dropdown-btn" id="guestDropdownToggle" aria-label="Account options">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                                        <circle cx="12" cy="7" r="4"></circle>
+                                    </svg>
+                                    <span>Sign In</span>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.65;">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </button>
+
+                                <div class="guest-dropdown-menu" id="publicGuestDropdown"
+                                    style="position: absolute; right: 0; top: 100%; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 0.75rem; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15); min-width: 210px; display: none; z-index: 50; margin-top: 0.5rem; overflow: hidden;">
+                                    <div style="padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.02);">
+                                        <div style="font-weight: 600; font-size: 0.85rem; color: var(--text-main);">Welcome to DigiLearn</div>
+                                        <div style="font-size: 0.75rem; color: var(--text-muted);">Sign in to save your learning progress</div>
+                                    </div>
+                                    <a href="{{ route('login') }}" class="dropdown-item">
+                                        <svg class="dropdown-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                                        </svg>
+                                        Log In
+                                    </a>
+                                    <a href="{{ route('signup') }}" class="dropdown-item" style="color: var(--secondary-blue); font-weight: 600;">
+                                        <svg class="dropdown-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: var(--secondary-blue);">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                                        </svg>
+                                        Create Free Account
+                                    </a>
+                                </div>
+                            </div>
                         @endauth
+
+                        <!-- Learning Hub Button on the far right -->
+                        <a href="{{ route('dashboard.main') }}" class="btn btn-primary learning-hub-btn">
+                            Learning Hub
+                        </a>
 
                         <!-- Modern Mobile Menu -->
                         <button id="mobile-menu-button" aria-label="Open navigation menu">
@@ -725,6 +778,10 @@
 
                 <!-- Mobile menu -->
                 <div id="mobile-menu">
+                    <a href="{{ route('dashboard.main') }}" class="mobile-menu-item"
+                        style="background: var(--secondary-blue); color: #ffffff !important; border-color: var(--secondary-blue);">
+                        Learning Hub
+                    </a>
                     <a href="{{ route('home', ['show_home' => 'true']) }}" class="mobile-menu-item">Home</a>
                     <a href="{{ route('about') }}" class="mobile-menu-item">About Us</a>
                     @if(\App\Models\PlatformSetting::isSubscriptionEnabled())
@@ -732,8 +789,6 @@
                     @endif
                     <a href="{{ route('contact') }}" class="mobile-menu-item">Contact</a>
                     @auth
-                        <a href="{{ route('dashboard.main') }}" class="mobile-menu-item"
-                            style="color: var(--secondary-blue);">Learning Hub</a>
                         <a href="{{ route('profile.show') }}" class="mobile-menu-item">Profile</a>
                         <a href="{{ route('settings') }}" class="mobile-menu-item">Settings</a>
                         <form action="{{ route('logout') }}" method="POST" style="width: 100%;">
@@ -743,8 +798,8 @@
                                 Out</button>
                         </form>
                     @else
-                        <a href="{{ route('login') }}" class="mobile-menu-item login">Login</a>
-                        <a href="{{ route('signup') }}" class="mobile-menu-item signup">Sign Up Free</a>
+                        <a href="{{ route('login') }}" class="mobile-menu-item login">Sign In</a>
+                        <a href="{{ route('signup') }}" class="mobile-menu-item signup" style="color: var(--secondary-blue);">Create Free Account</a>
                     @endauth
                 </div>
             </div>
@@ -875,6 +930,23 @@
                 document.addEventListener('click', function (e) {
                     if (!userToggle.contains(e.target) && !userMenu.contains(e.target)) {
                         userMenu.style.display = 'none';
+                    }
+                });
+            }
+
+            // Guest Dropdown Toggle for Desktop
+            const guestToggle = document.getElementById('guestDropdownToggle');
+            const guestMenu = document.getElementById('publicGuestDropdown');
+
+            if (guestToggle && guestMenu) {
+                guestToggle.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    guestMenu.style.display = guestMenu.style.display === 'block' ? 'none' : 'block';
+                });
+
+                document.addEventListener('click', function (e) {
+                    if (!guestToggle.contains(e.target) && !guestMenu.contains(e.target)) {
+                        guestMenu.style.display = 'none';
                     }
                 });
             }
