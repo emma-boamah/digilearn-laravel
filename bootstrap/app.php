@@ -85,6 +85,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->throttleWithRedis();
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, \Illuminate\Http\Request $request) {
+            if (
+                $request->expectsJson() ||
+                $request->is('api/*', '*/check-saved', '*/comments', '*/user-notes', '*/heartbeat', '*/violation', '*/progress', '*/save', '*/unsave', '*/load-more-lessons')
+            ) {
+                return response()->json([
+                    'error' => 'Unauthenticated',
+                    'message' => 'Authentication required.'
+                ], 401);
+            }
+        });
+
         $exceptions->render(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e, \Illuminate\Http\Request $request) {
             if ($request->is('api/*') || $request->expectsJson()) {
                 return response()->json([

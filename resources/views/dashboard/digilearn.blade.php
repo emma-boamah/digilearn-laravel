@@ -3021,13 +3021,22 @@
         });
 
         async function initializeAllSaveButtons() {
+            @guest
+            return;
+            @endguest
+
             const cards = document.querySelectorAll('.video-facade-card');
             for (const card of cards) {
                 const lessonId = card.dataset.lessonId;
                 if (!lessonId) continue;
 
                 try {
-                    const response = await fetch(`/dashboard/lesson/${lessonId}/check-saved`);
+                    const response = await fetch(`/dashboard/lesson/${lessonId}/check-saved`, {
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
                     const data = await response.json();
                     const saveBtn = card.querySelector('.save-btn');
                     if (saveBtn) {
@@ -3705,6 +3714,13 @@
         });
 
         async function handleSaveLesson(id, btn) {
+            @guest
+            if (window.openGuestTrackingModal) {
+                window.openGuestTrackingModal('Sign up for a free account to bookmark and organize your favorite lessons.');
+            }
+            return;
+            @endguest
+
             console.log('handleSaveLesson triggered for ID:', id);
             const card = btn.closest('.video-facade-card') || btn.closest('.lesson-card') || btn.closest('.related-video-item');
             if (!card) {
@@ -4172,6 +4188,7 @@
         }
     </script>
     @include('partials._upgrade_modal')
+    @include('components.guest-tracking-prompt-modal')
     @include('components.search-autocomplete')
 </body>
 

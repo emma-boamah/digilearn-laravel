@@ -344,6 +344,8 @@ class AuthController extends Controller
             event(new Login('web', $user, false));
 
             // Check if user is admin and redirect appropriately
+            $this->sanitizeIntendedUrl();
+
             if ($user->is_admin || $user->is_superuser) {
                 $intendedUrl = session('url.intended');
                 if ($intendedUrl && str_contains($intendedUrl, '/admin')) {
@@ -415,6 +417,8 @@ class AuthController extends Controller
             $user = Auth::user();
             
             // Check if user is admin and redirect appropriately
+            $this->sanitizeIntendedUrl();
+
             if ($user->is_admin || $user->is_superuser) {
                 return redirect()->route('admin.dashboard');
             }
@@ -747,6 +751,8 @@ class AuthController extends Controller
 
             event(new Registered($user));
             Auth::login($user);
+
+            $this->sanitizeIntendedUrl();
 
             if ($user->is_admin || $user->is_superuser) {
                 return redirect()->route('admin.dashboard');

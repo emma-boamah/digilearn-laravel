@@ -148,4 +148,38 @@ class GuestFreeAccessTest extends TestCase
         $this->get(route('quiz.index'))
             ->assertRedirect(route('login'));
     }
+
+    public function test_guest_background_check_saved_returns_json_401_and_does_not_hijack_login_redirect(): void
+    {
+        PlatformSetting::setValue('subscriptions_enabled', false, 'boolean');
+
+        $encodedVideoId = UrlObfuscator::encode($this->video->id);
+
+        $this->get("/dashboard/lesson/{$encodedVideoId}/check-saved")
+            ->assertStatus(401)
+            ->assertJson(['error' => 'Unauthenticated']);
+
+        $this->assertNull(session('url.intended'));
+
+        $this->withSession(['selected_level_group' => 'primary-lower'])
+            ->get(route('api.dashboard.search-lessons', ['q' => 'Intro', 'level_group' => 'primary-lower']))
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
+
+        // Even if a stale check-saved URL was stored in session, logging in discards it cleanly
+        $student = User::factory()->create([
+            'email' => 'student_test@gmail.com',
+            'password' => bcrypt('Secret123!'),
+            'email_verified_at' => now(),
+        ]);
+
+        $response = $this->withSession([
+            'url.intended' => "http://localhost/dashboard/lesson/{$encodedVideoId}/check-saved",
+        ])->post(route('login.submit'), [
+            'email' => $student->email,
+            'password' => 'Secret123!',
+        ]);
+
+        $response->assertRedirect(route('dashboard.main'));
+    }
 }

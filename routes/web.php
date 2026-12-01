@@ -262,6 +262,7 @@ Route::middleware(['subscribed'])->group(function () {
     Route::post('/dashboard/select-level-group/{groupId}', [DashboardController::class, 'selectLevelGroup'])->name('dashboard.select-level-group');
     Route::get('/dashboard/digilearn', [DashboardController::class, 'digilearn'])->name('dashboard.digilearn');
     Route::get('/dashboard/load-more-lessons', [DashboardController::class, 'loadMoreLessons'])->name('dashboard.load-more-lessons');
+    Route::get('/api/dashboard/search-lessons', [DashboardController::class, 'searchLessons'])->name('api.dashboard.search-lessons');
 
     // Library & Document browsing
     Route::get('/dashboard/library', [DocumentController::class, 'index'])->name('dashboard.library');
@@ -594,7 +595,6 @@ Route::middleware(['auth'])->group(function () {
                     return response()->json(['status' => 'ok']);
                 }
             )->name('api.lessons.track-analytics');
-            Route::get('/api/dashboard/search-lessons', [DashboardController::class, 'searchLessons'])->name('api.dashboard.search-lessons');
             Route::post('/api/dashboard/change-plan', [DashboardController::class, 'changePlan'])->name('api.dashboard.change-plan');
 
             // Search Analytics
