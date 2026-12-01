@@ -3219,10 +3219,6 @@
 
 
     </script>
-    
-    @auth
-        @include('components.ai-chat-bubble')
-    @endauth
 </body>
 
 </html>
