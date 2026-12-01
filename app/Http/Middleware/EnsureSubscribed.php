@@ -20,6 +20,11 @@ class EnsureSubscribed
         $user = Auth::user();
 
 
+        // Bypass if global subscriptions are deactivated (Free Access Mode)
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return $next($request);
+        }
+
         // Bypass for superusers or users with active/trial subscriptions
         if ($user && ($user->is_superuser || $user->hasActiveSubscription() || $user->isInTrial())) {
             return $next($request);
@@ -28,9 +33,13 @@ class EnsureSubscribed
         // Handle JSON requests
         if ($request->expectsJson()) {
             return response()->json([
-                'error' => 'Subscription required',
-                'message' => 'Please subscribe to a plan to access this resource.'
-            ], 403);
+                'error' => !$user ? 'Unauthenticated' : 'Subscription required',
+                'message' => !$user ? 'Please sign in to access this resource.' : 'Please subscribe to a plan to access this resource.'
+            ], !$user ? 401 : 403);
+        }
+
+        if (!$user) {
+            return redirect()->guest(route('login'));
         }
 
         // Redirect with message

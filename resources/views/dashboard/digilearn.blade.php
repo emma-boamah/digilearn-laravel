@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 @php
-    $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()->current_level_group ?? 'primary-lower');
+    $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()?->current_level_group ?? 'primary-lower');
     $isPrimaryLevel = str_contains(strtolower($currentLevelGroup), 'primary') || str_contains(strtolower($currentLevelGroup), 'grade');
     $mainContentTopOffset = $isPrimaryLevel ? '205px' : '255px';
     $context = $context ?? 'all';
@@ -228,22 +228,21 @@
             display: flex;
             flex-direction: column;
             scrollbar-width: thin;
-            /* For Firefox */
-            scrollbar-color: var(--gray-400) transparent;
-            /* For Firefox */
+            scrollbar-color: transparent transparent;
+            transition: scrollbar-color 0.3s ease;
             scroll-behavior: smooth;
             max-height: calc(100vh - (64px + var(--safe-area-inset-top))) !important;
         }
 
-        /* Custom scrollbar for sidebar content */
-        .sidebar-content::-webkit-scrollbar {
-            width: 4px;
-            opacity: 0;
-            transition: opacity 0.3s ease;
+        .youtube-sidebar:hover .sidebar-content,
+        .sidebar-content:hover {
+            scrollbar-color: var(--gray-400) transparent;
         }
 
-        .sidebar-content:hover::-webkit-scrollbar {
-            opacity: 1;
+        /* Custom scrollbar for sidebar content - hides when cursor is away */
+        .sidebar-content::-webkit-scrollbar {
+            width: 6px;
+            background: transparent;
         }
 
         .sidebar-content::-webkit-scrollbar-track {
@@ -251,13 +250,35 @@
             margin: 8px 0;
         }
 
+        /* Disappear when cursor is moved from sidebar */
         .sidebar-content::-webkit-scrollbar-thumb {
+            background: transparent;
+            border-radius: 9999px;
+            transition: background 0.3s ease, background-color 0.3s ease;
+        }
+
+        /* Nicely appear when cursor is on sidebar */
+        .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+        .sidebar-content:hover::-webkit-scrollbar-thumb {
             background: var(--gray-400);
-            border-radius: 4px;
         }
 
         .sidebar-content::-webkit-scrollbar-thumb:hover {
             background: var(--gray-500);
+        }
+
+        [data-theme="dark"] .youtube-sidebar:hover .sidebar-content,
+        [data-theme="dark"] .sidebar-content:hover {
+            scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+        }
+
+        [data-theme="dark"] .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+        [data-theme="dark"] .sidebar-content:hover::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+        }
+
+        [data-theme="dark"] .sidebar-content::-webkit-scrollbar-thumb:hover {
+            background: rgba(203, 213, 225, 0.7);
         }
 
         /* Ensure sidebar sections distribute space properly */
@@ -1674,8 +1695,8 @@
             .top-header {
                 left: 0 !important;
                 right: 0 !important;
-                padding-left: 0.75rem !important;
-                padding-right: 0.75rem !important;
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
                 width: 100% !important;
                 max-width: 100% !important;
                 box-sizing: border-box !important;
@@ -1821,7 +1842,7 @@
             }
 
             .youtube-sidebar {
-                width: 280px !important;
+                width: min(260px, 78vw) !important;
                 transform: translateX(-100%) !important;
                 transition: transform 0.3s ease, visibility 0.3s ease !important;
                 visibility: hidden !important;
@@ -1845,10 +1866,14 @@
                 width: 6px;
             }
 
-            /* Ensure mobile sidebar does not overflow viewport */
-            .sidebar-content {
-                padding-bottom: env(safe-area-inset-bottom, 1rem);
-                /* Account for mobile notches */
+            /* Ensure mobile sidebar does not overflow viewport and scrolls freely */
+            .youtube-sidebar .sidebar-content {
+                height: 100% !important;
+                max-height: 100% !important;
+                overflow-y: scroll !important;
+                -webkit-overflow-scrolling: touch !important;
+                touch-action: pan-y !important;
+                padding-bottom: calc(env(safe-area-inset-bottom, 20px) + 5rem) !important;
             }
         }
 
@@ -2307,7 +2332,7 @@
                 /* Dynamic viewport height for mobile browsers */
                 transform: translateX(-100%) !important;
                 transition: transform 0.3s ease, visibility 0.3s ease !important;
-                width: 280px !important;
+                width: min(260px, 78vw) !important;
                 visibility: hidden !important;
                 pointer-events: none !important;
                 z-index: 2001 !important;
@@ -2318,10 +2343,20 @@
                 visibility: visible !important;
                 pointer-events: auto !important;
                 z-index: 2001 !important;
+                touch-action: pan-y !important;
             }
 
             .youtube-sidebar.mobile-open * {
                 pointer-events: auto !important;
+            }
+
+            .youtube-sidebar .sidebar-content {
+                height: 100% !important;
+                max-height: 100% !important;
+                overflow-y: scroll !important;
+                -webkit-overflow-scrolling: touch !important;
+                touch-action: pan-y !important;
+                padding-bottom: calc(env(safe-area-inset-bottom, 20px) + 5rem) !important;
             }
 
             .main-content {
@@ -2986,13 +3021,22 @@
         });
 
         async function initializeAllSaveButtons() {
+            @guest
+            return;
+            @endguest
+
             const cards = document.querySelectorAll('.video-facade-card');
             for (const card of cards) {
                 const lessonId = card.dataset.lessonId;
                 if (!lessonId) continue;
 
                 try {
-                    const response = await fetch(`/dashboard/lesson/${lessonId}/check-saved`);
+                    const response = await fetch(`/dashboard/lesson/${lessonId}/check-saved`, {
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
                     const data = await response.json();
                     const saveBtn = card.querySelector('.save-btn');
                     if (saveBtn) {
@@ -3670,6 +3714,13 @@
         });
 
         async function handleSaveLesson(id, btn) {
+            @guest
+            if (window.openGuestTrackingModal) {
+                window.openGuestTrackingModal('Sign up for a free account to bookmark and organize your favorite lessons.');
+            }
+            return;
+            @endguest
+
             console.log('handleSaveLesson triggered for ID:', id);
             const card = btn.closest('.video-facade-card') || btn.closest('.lesson-card') || btn.closest('.related-video-item');
             if (!card) {
@@ -4137,6 +4188,7 @@
         }
     </script>
     @include('partials._upgrade_modal')
+    @include('components.guest-tracking-prompt-modal')
     @include('components.search-autocomplete')
 </body>
 

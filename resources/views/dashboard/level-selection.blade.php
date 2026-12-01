@@ -53,6 +53,20 @@ $isFromLessonView = $referrer && str_contains($referrer, '/dashboard/lesson/');
         </div>
         @endif
 
+        @guest
+        <div
+            style="background: linear-gradient(135deg, rgba(38, 119, 184, 0.08), rgba(16, 185, 129, 0.08)); border: 1px solid rgba(38, 119, 184, 0.25); color: #1e293b; padding: 0.9rem 1.25rem; border-radius: 0.75rem; margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.65rem; font-size: 0.9rem;">
+                <i class="fas fa-info-circle" style="color: #2677B8; font-size: 1.1rem; flex-shrink: 0;"></i>
+                <span><strong>Guest Mode:</strong> Switch levels freely! Your selection is saved for this session, while permanent progress tracking requires a free account.</span>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <a href="{{ route('signup') }}" style="background: #2677B8; color: #ffffff; padding: 0.4rem 0.85rem; border-radius: 0.5rem; font-size: 0.825rem; font-weight: 600; text-decoration: none;">Create Free Account</a>
+                <a href="{{ route('login') }}" style="border: 1px solid #2677B8; color: #2677B8; padding: 0.4rem 0.85rem; border-radius: 0.5rem; font-size: 0.825rem; font-weight: 600; text-decoration: none;">Log In</a>
+            </div>
+        </div>
+        @endguest
+
         <!-- Level Selection Grid -->
         <div class="level-selection-grid">
             @foreach($levels as $level)
@@ -90,7 +104,7 @@ $isFromLessonView = $referrer && str_contains($referrer, '/dashboard/lesson/');
                         data-level-id="{{ $level['id'] }}"
                         data-level-title="{{ $level['title'] }}"
                         data-level-grades="{{ json_encode($level['levels'] ?? $level['years'] ?? []) }}"
-                        data-user-grade="{{ Auth::user()->grade }}">
+                        data-user-grade="{{ Auth::user()?->grade ?? '' }}">
                         <span>Enter Group</span>
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -219,7 +233,9 @@ $isFromLessonView = $referrer && str_contains($referrer, '/dashboard/lesson/');
     </div>
 </main>
 
+@if(\App\Models\PlatformSetting::isSubscriptionEnabled())
 @include('partials._upgrade_modal')
+@endif
 
 <!-- Admission Modal -->
 <div id="admissionModal" class="modal-backdrop" style="display: none;">

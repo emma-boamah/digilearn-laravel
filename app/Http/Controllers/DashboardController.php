@@ -59,26 +59,27 @@ class DashboardController extends Controller
         $user = Auth::user();
         $isChanging = $request->get('changing', false) || $request->route()->getName() === 'dashboard.change-level';
 
-        // Verify user authentication
-        if (!$user) {
+        // Verify user authentication (unless in global Free Access Mode)
+        $isFreeMode = !\App\Models\PlatformSetting::isSubscriptionEnabled();
+        if (!$user && !$isFreeMode) {
             return redirect()->route('login');
         }
 
         // Get subscription details
-        $currentSubscription = $user->currentSubscription;
+        $currentSubscription = $user?->currentSubscription;
         $hasActiveSubscription = $currentSubscription && $currentSubscription->isActive();
         $isInTrial = $currentSubscription && $currentSubscription->isInTrial();
         $currentPlanName = $currentSubscription->pricingPlan->name ?? null;
 
-
         // Check if user is superuser (bypass all restrictions)
-        $isSuperUser = $user->is_superuser;
+        $isSuperUser = (bool) ($user?->is_superuser);
 
         Log::channel('security')->info($isChanging ? 'change_level_accessed' : 'level_selection_accessed', [
-            'user_id' => $user->id,
+            'user_id' => $user?->id ?? 'guest',
             'has_subscription' => $hasActiveSubscription,
             'is_trial' => $isInTrial,
             'is_superuser' => $isSuperUser,
+            'is_free_mode' => $isFreeMode,
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);
@@ -89,7 +90,7 @@ class DashboardController extends Controller
         // Check access for each level group with enhanced validation
         $accessInfo = [];
         foreach ($levels as $level) {
-            $accessInfo[$level['id']] = $this->hasEnhancedAccessToLevelGroup($user, $level['id'], $isSuperUser);
+            $accessInfo[$level['id']] = $isFreeMode ? true : $this->hasEnhancedAccessToLevelGroup($user, $level['id'], $isSuperUser);
         }
 
         return view('dashboard.level-selection', compact('levels', 'hasActiveSubscription', 'isInTrial', 'accessInfo', 'isSuperUser', 'pricingPlans', 'currentPlanName'))->with('isChanging', $isChanging);
@@ -154,7 +155,7 @@ class DashboardController extends Controller
         Log::channel('security')->info('level_selected', [
             'user_id' => Auth::id(),
             'level' => $levelId,
-            'subscription_status' => Auth::user()->currentSubscription?->status ?? 'none',
+            'subscription_status' => Auth::user()?->currentSubscription?->status ?? 'none',
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);
@@ -187,7 +188,7 @@ class DashboardController extends Controller
         );
 
         Log::channel('analytics')->info('Related lessons API accessed', [
-            'user_id' => $user->id,
+            'user_id' => $user?->id ?? 'guest',
             'lesson_id' => $lessonId,
             'filters' => $filters,
             'result_count' => count($relatedLessons),
@@ -237,6 +238,19 @@ class DashboardController extends Controller
         }
 
         $gradeToSet = $requestedGrade ?: $lowestGrade;
+        $gradeTitle = $this->convertLevelFormat($gradeToSet);
+
+        // If guest user in Free Access Mode, store in session and redirect
+        if (!$user) {
+            session([
+                'selected_level_group' => $groupId,
+                'selected_grade' => $gradeToSet,
+            ]);
+
+            return redirect()->route('dashboard.digilearn', ['grade' => $gradeTitle])
+                ->with('success', 'Level selected successfully!');
+        }
+
         $user->update(['grade' => $gradeToSet]);
 
         // Deactivate previous active progress
@@ -286,7 +300,6 @@ class DashboardController extends Controller
         ]);
 
         // For all levels including university, redirect to digilearn with the grade title for tab activation
-        $gradeTitle = $this->convertLevelFormat($gradeToSet);
         return redirect()->route('dashboard.digilearn', ['grade' => $gradeTitle])
             ->with('success', 'Level selected successfully!');
     }
@@ -297,6 +310,10 @@ class DashboardController extends Controller
     public function main()
     {
         $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('dashboard.digilearn');
+        }
+
         $selectedLevelGroup = $user->current_level_group;
 
         // Check if user has selected a level group
@@ -355,11 +372,22 @@ class DashboardController extends Controller
         $user = Auth::user();
         $levelGroups = LevelGroup::active()->with('levels')->orderBy('display_order')->get();
         $context = $request->query('context', 'all');
-        $selectedLevelGroup = $request->query('level_group', $user->current_level_group);
+        $selectedLevelGroup = $request->query('level_group', $user?->current_level_group);
 
         if (!$selectedLevelGroup) {
             // Fallback to session for backward compatibility
             $selectedLevelGroup = session('selected_level_group');
+            
+            // If still empty but a grade query parameter is passed (e.g. ?grade=Primary 1), infer level group from grade
+            if (!$selectedLevelGroup && $request->filled('grade')) {
+                $requestedGradeTitle = $request->query('grade');
+                $matchingLevel = \App\Models\Level::where('title', $requestedGradeTitle)->first();
+                if ($matchingLevel && $matchingLevel->levelGroup) {
+                    $selectedLevelGroup = $matchingLevel->levelGroup->slug;
+                    session(['selected_level_group' => $selectedLevelGroup]);
+                }
+            }
+
             if (!$selectedLevelGroup) {
                 return redirect()->route('dashboard.level-selection');
             }
@@ -489,7 +517,7 @@ class DashboardController extends Controller
         $perPage = 12;
         $offset = ($page - 1) * $perPage;
 
-        $selectedLevelGroup = $request->get('level_group', $user->current_level_group ?? session('selected_level_group'));
+        $selectedLevelGroup = $request->get('level_group', $user?->current_level_group ?? session('selected_level_group'));
         $selectedGrade = $request->get('grade');
         $subjectFilter = $request->get('subject');
         $context = $request->get('context', 'all');
@@ -729,6 +757,16 @@ class DashboardController extends Controller
      */
     private function hasAccessToLevelGroup($user, $groupId)
     {
+        // Free Access Mode bypass - all content is open to all users and guests
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return true;
+        }
+
+        // Guest user in subscription mode cannot access
+        if (!$user) {
+            return false;
+        }
+
         // Superuser has access to all groups
         if ($user->is_superuser) {
             Log::info('Level group access granted: superuser', [
@@ -818,8 +856,13 @@ class DashboardController extends Controller
      */
     private function filterLessonsBySubscription($user, $lessons)
     {
+        // Global Free Access Mode: return all lessons for all users and guests
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return $lessons;
+        }
+
         // Superuser has access to all lessons
-        if ($user->is_superuser) {
+        if ($user && $user->is_superuser) {
             Log::info('Full lesson access granted for superuser', [
                 'user_id' => $user->id,
                 'total_lessons' => count($lessons),
@@ -829,7 +872,7 @@ class DashboardController extends Controller
         }
 
         // If user has unlimited content access, return all lessons
-        if ($user->hasUnlimitedContentAccess()) {
+        if ($user && method_exists($user, 'hasUnlimitedContentAccess') && $user->hasUnlimitedContentAccess()) {
             Log::info('Full lesson access granted', [
                 'user_id' => $user->id,
                 'total_lessons' => count($lessons),
@@ -839,13 +882,13 @@ class DashboardController extends Controller
             return $lessons;
         }
 
-        // Limit free users to first 2 lessons
+        // Limit free or guest users to first 2 lessons
         $filteredLessons = array_slice($lessons, 0, 2);
         Log::info('Lessons filtered for limited user', [
-            'user_id' => $user->id,
+            'user_id' => $user?->id ?? 'guest',
             'total_lessons' => count($lessons),
             'filtered_to' => count($filteredLessons),
-            'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'none',
+            'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? 'none',
             'timestamp' => now()->toISOString()
         ]);
         return $filteredLessons;
@@ -856,17 +899,22 @@ class DashboardController extends Controller
      */
     private function filterCoursesBySubscription($user, $courses)
     {
+        // Global Free Access Mode: return all courses
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return $courses;
+        }
+
         // Superuser has access to all courses
-        if ($user->is_superuser) {
+        if ($user && $user->is_superuser) {
             return $courses;
         }
 
         // If user has unlimited content access, return all courses
-        if ($user->hasUnlimitedContentAccess()) {
+        if ($user && method_exists($user, 'hasUnlimitedContentAccess') && $user->hasUnlimitedContentAccess()) {
             return $courses;
         }
 
-        // Limit free users to first 2 courses
+        // Limit free or guest users to first 2 courses
         return array_slice($courses, 0, 2);
     }
 
@@ -1266,7 +1314,7 @@ class DashboardController extends Controller
 
         $courseId = $request->query('course_id');
         $user = Auth::user();
-        $selectedLevelGroup = $user->current_level_group;
+        $selectedLevelGroup = $user?->current_level_group;
 
         Log::info('viewLesson entry', [
             'lessonId' => $lessonId,
@@ -1278,6 +1326,19 @@ class DashboardController extends Controller
         if (!$selectedLevelGroup) {
             // Fallback to session for backward compatibility
             $selectedLevelGroup = session('selected_level_group');
+            
+            // If still empty, attempt to infer from the video's grade_level
+            if (!$selectedLevelGroup && $lessonId) {
+                $targetVideo = Video::find($lessonId);
+                if ($targetVideo && $targetVideo->grade_level) {
+                    $matchingLevel = \App\Models\Level::where('title', $targetVideo->grade_level)->first();
+                    if ($matchingLevel && $matchingLevel->levelGroup) {
+                        $selectedLevelGroup = $matchingLevel->levelGroup->slug;
+                        session(['selected_level_group' => $selectedLevelGroup]);
+                    }
+                }
+            }
+
             if (!$selectedLevelGroup) {
                 return redirect()->route('dashboard.level-selection');
             }
@@ -1315,7 +1376,7 @@ class DashboardController extends Controller
                     'user_id' => Auth::id(),
                     'course_id' => $courseId,
                     'course_title' => $course->title,
-                    'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
+                    'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
                     'ip' => request()->ip(),
                     'timestamp' => Carbon::now()->toISOString()
                 ]);
@@ -1431,13 +1492,13 @@ class DashboardController extends Controller
                 'lesson_id' => $lessonId,
                 'selected_level_group' => $selectedLevelGroup,
                 'lesson_level' => $lesson['level'] ?? null,
-                'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
+                'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
                 'ip' => request()->ip(),
                 'timestamp' => Carbon::now()->toISOString()
             ]);
 
             // Fetch user notes for the lesson
-            $note = UserNote::forUserAndVideo(Auth::id(), $lesson['id'])->first();
+            $note = Auth::id() ? UserNote::forUserAndVideo(Auth::id(), $lesson['id'])->first() : null;
 
             return view('dashboard.lesson-view', compact('lesson', 'selectedLevelGroup', 'relatedLessons', 'note'));
         }
@@ -1587,14 +1648,14 @@ class DashboardController extends Controller
         $relatedLessons = $this->subscriptionPreviewService->processRelatedLessons($relatedLessons, $user);
 
         // Fetch user notes for the lesson
-        $note = UserNote::forUserAndVideo(Auth::id(), $lesson['id'])->first();
+        $note = Auth::id() ? UserNote::forUserAndVideo(Auth::id(), $lesson['id'])->first() : null;
 
         Log::channel('security')->info('lesson_viewed', [
             'user_id' => Auth::id(),
             'lesson_id' => $lessonId,
             'selected_level_group' => $selectedLevelGroup,
             'lesson_level' => $lesson['level'] ?? null,
-            'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
+            'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);
@@ -1829,40 +1890,60 @@ class DashboardController extends Controller
      */
     public function updateComment(Request $request, $commentId)
     {
-        $request->validate([
-            'content' => 'required|string|max:1000',
-        ]);
+        $newContent = trim($request->input('content', $request->input('comment', '')));
+
+        if (empty($newContent)) {
+            return response()->json(['success' => false, 'message' => 'Comment content cannot be empty'], 422);
+        }
+
+        if (mb_strlen($newContent) > 1000) {
+            return response()->json(['success' => false, 'message' => 'Comment content cannot exceed 1000 characters'], 422);
+        }
 
         try {
             $comment = Comment::findOrFail($commentId);
 
-            // Only the comment author can edit
-            if ($comment->user_id !== Auth::id()) {
+            // Only the comment author or admin can edit
+            $isAuthor = (int) $comment->user_id === (int) Auth::id();
+            $user = Auth::user();
+            $isAdmin = $user && ($user->is_superuser || (method_exists($user, 'hasRole') && $user->hasRole('super-admin')));
+
+            if (!$isAuthor && !$isAdmin) {
                 return response()->json(['success' => false, 'message' => 'You can only edit your own comments'], 403);
             }
 
             $oldContent = $comment->content;
-            $newContent = $request->content;
 
             // Don't save if nothing changed
             if ($oldContent === $newContent) {
-                return response()->json(['success' => true, 'message' => 'No changes made']);
+                return response()->json([
+                    'success' => true,
+                    'message' => 'No changes made',
+                    'comment' => [
+                        'id' => $comment->id,
+                        'content' => $comment->content,
+                        'is_edited' => (bool) $comment->is_edited,
+                    ]
+                ]);
             }
 
-            // Record edit history
-            CommentEdit::create([
-                'comment_id' => $comment->id,
-                'user_id' => Auth::id(),
-                'old_content' => $oldContent,
-                'new_content' => $newContent,
-            ]);
+            // Record edit history if table exists
+            try {
+                CommentEdit::create([
+                    'comment_id' => $comment->id,
+                    'user_id' => Auth::id(),
+                    'old_content' => $oldContent,
+                    'new_content' => $newContent,
+                ]);
+            } catch (\Exception $historyEx) {
+                Log::warning('Failed to record comment edit history: ' . $historyEx->getMessage());
+            }
 
-            // Update the comment
-            $comment->update([
-                'content' => $newContent,
-                'is_edited' => true,
-                'edited_at' => now(),
-            ]);
+            // Update and explicitly save the comment
+            $comment->content = $newContent;
+            $comment->is_edited = true;
+            $comment->edited_at = now();
+            $comment->save();
 
             Log::info('comment_edited', [
                 'user_id' => Auth::id(),
@@ -1888,7 +1969,7 @@ class DashboardController extends Controller
                 'error' => $e->getMessage()
             ]);
 
-            return response()->json(['success' => false, 'message' => 'Failed to update comment'], 500);
+            return response()->json(['success' => false, 'message' => 'Failed to update comment: ' . $e->getMessage()], 500);
         }
     }
 
@@ -1967,6 +2048,10 @@ class DashboardController extends Controller
      */
     private function getUserActionOnComment($commentId, $userId)
     {
+        if (!$userId) {
+            return null;
+        }
+
         $interaction = CommentUserLike::where('user_id', $userId)
             ->where('comment_id', $commentId)
             ->first();
@@ -1980,7 +2065,7 @@ class DashboardController extends Controller
     private function findVideoByLessonId($lessonId)
     {
         // For university lessons, search through all courses
-        $selectedLevelGroup = Auth::user()->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = Auth::user()?->current_level_group ?? session('selected_level_group');
         if ($selectedLevelGroup === 'university') {
             // Search through university courses to find the lesson and get its video_id
             $allCourses = [];
@@ -2016,6 +2101,10 @@ class DashboardController extends Controller
                 // Use the video_id from the lesson data
                 return Video::find($lesson['video_id']);
             }
+        }
+
+        if (is_numeric($lessonId)) {
+            return Video::approved()->find((int) $lessonId);
         }
 
         return null;
@@ -2241,7 +2330,7 @@ class DashboardController extends Controller
      */
     public function universityYears()
     {
-        $selectedLevelGroup = Auth::user()->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = Auth::user()?->current_level_group ?? session('selected_level_group');
         if ($selectedLevelGroup !== 'university') {
             return redirect()->route('dashboard.level-selection');
         }
@@ -2251,7 +2340,7 @@ class DashboardController extends Controller
 
         Log::channel('security')->info('university_years_accessed', [
             'user_id' => Auth::id(),
-            'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
+            'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);
@@ -2264,7 +2353,7 @@ class DashboardController extends Controller
      */
     public function selectUniversityYear($yearId)
     {
-        $selectedLevelGroup = Auth::user()->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = Auth::user()?->current_level_group ?? session('selected_level_group');
         if ($selectedLevelGroup !== 'university') {
             return redirect()->route('dashboard.level-selection');
         }
@@ -2298,7 +2387,7 @@ class DashboardController extends Controller
         Log::channel('security')->info('university_programs_accessed', [
             'user_id' => Auth::id(),
             'university_year' => $yearId,
-            'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
+            'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);
@@ -2330,7 +2419,7 @@ class DashboardController extends Controller
             'user_id' => Auth::id(),
             'university_year' => $yearId,
             'program_id' => $programId,
-            'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
+            'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);
@@ -2363,7 +2452,7 @@ class DashboardController extends Controller
             'university_year' => $yearId,
             'program_id' => $programId,
             'course_id' => $courseId,
-            'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
+            'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);
@@ -2377,7 +2466,7 @@ class DashboardController extends Controller
     public function courseLessonsById($courseId)
     {
         // Ensure user selected university level group
-        $selectedLevelGroup = Auth::user()->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = Auth::user()?->current_level_group ?? session('selected_level_group');
         if ($selectedLevelGroup !== 'university') {
             return redirect()->route('dashboard.level-selection');
         }
@@ -2397,7 +2486,7 @@ class DashboardController extends Controller
         Log::channel('security')->info('course_lessons_accessed_by_id', [
             'user_id' => Auth::id(),
             'course_id' => $courseId,
-            'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
+            'subscription_plan' => $user?->currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);

@@ -21,11 +21,21 @@
     align-items: center;
     justify-content: center;
     box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35), 0 2px 6px rgba(0,0,0,0.1);
-    z-index: 9998;
+    z-index: 10001;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 768px) {
+    .ai-bubble-btn {
+        bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        right: calc(16px + env(safe-area-inset-right, 0px));
+        width: 52px;
+        height: 52px;
+        z-index: 10001;
+    }
 }
 .ai-bubble-btn:hover {
     transform: scale(1.08);
@@ -489,7 +499,7 @@
     <button class="ai-bubble-btn"
             :class="{ 'dragging': isDragging }"
             :style="bubbleStyle"
-            @pointerdown.prevent="startDrag($event)"
+            @pointerdown="startDrag($event)"
             @click="handleBubbleClick()"
             title="Ask AI Tutor"
             aria-label="Open AI Tutor chat">
@@ -672,15 +682,45 @@ function aiChatBubble() {
                 }
             } catch (e) {}
 
-            // Restore bubble position
+            // Restore bubble position with viewport validation
             try {
                 const pos = localStorage.getItem('ai_bubble_pos');
                 if (pos) {
                     const p = JSON.parse(pos);
-                    this.bubbleX = p.x;
-                    this.bubbleY = p.y;
+                    const btnSize = window.innerWidth <= 768 ? 52 : 56;
+                    const maxX = Math.max(0, window.innerWidth - btnSize - 10);
+                    const maxY = Math.max(0, window.innerHeight - btnSize - 10);
+                    if (typeof p.x === 'number' && typeof p.y === 'number') {
+                        if (p.x >= 0 && p.x <= maxX && p.y >= 0 && p.y <= maxY) {
+                            this.bubbleX = p.x;
+                            this.bubbleY = p.y;
+                        } else if (window.innerWidth <= 768) {
+                            // On mobile, if stored coordinates are off-screen, reset to default bottom-right
+                            this.bubbleX = null;
+                            this.bubbleY = null;
+                            localStorage.removeItem('ai_bubble_pos');
+                        } else {
+                            this.bubbleX = Math.max(10, Math.min(p.x, maxX));
+                            this.bubbleY = Math.max(10, Math.min(p.y, maxY));
+                        }
+                    }
                 }
             } catch (e) {}
+
+            // Handle screen resize / orientation changes
+            const onResize = () => {
+                if (this.bubbleX !== null && this.bubbleY !== null) {
+                    const btnSize = window.innerWidth <= 768 ? 52 : 56;
+                    const maxX = Math.max(0, window.innerWidth - btnSize - 10);
+                    const maxY = Math.max(0, window.innerHeight - btnSize - 10);
+                    if (this.bubbleX > maxX || this.bubbleY > maxY) {
+                        this.bubbleX = Math.max(10, Math.min(this.bubbleX, maxX));
+                        this.bubbleY = Math.max(10, Math.min(this.bubbleY, maxY));
+                    }
+                }
+            };
+            window.addEventListener('resize', onResize);
+            window.addEventListener('orientationchange', onResize);
 
             // Read page context
             this.readPageContext();
@@ -695,7 +735,12 @@ function aiChatBubble() {
 
         get bubbleStyle() {
             if (this.bubbleX !== null && this.bubbleY !== null) {
-                return `position:fixed; left:${this.bubbleX}px; top:${this.bubbleY}px; bottom:auto; right:auto;`;
+                const btnSize = window.innerWidth <= 768 ? 52 : 56;
+                const maxX = Math.max(0, window.innerWidth - btnSize - 10);
+                const maxY = Math.max(0, window.innerHeight - btnSize - 10);
+                const safeX = Math.max(10, Math.min(this.bubbleX, maxX));
+                const safeY = Math.max(10, Math.min(this.bubbleY, maxY));
+                return `position:fixed; left:${safeX}px; top:${safeY}px; bottom:auto; right:auto;`;
             }
             return '';
         },
@@ -718,7 +763,9 @@ function aiChatBubble() {
                 this.bubbleY = rect.top;
             }
 
-            btn.setPointerCapture(e.pointerId);
+            try {
+                btn.setPointerCapture(e.pointerId);
+            } catch (err) {}
 
             this._onPointerMove = (ev) => this.onDragMove(ev);
             this._onPointerUp = (ev) => this.endDrag(ev);
@@ -737,15 +784,18 @@ function aiChatBubble() {
             }
 
             if (this.dragMoved) {
+                if (e.cancelable) {
+                    e.preventDefault();
+                }
                 let newX = e.clientX - this._dragOffsetX;
                 let newY = e.clientY - this._dragOffsetY;
 
-                // Clamp within viewport
-                newX = Math.max(0, Math.min(newX, window.innerWidth - 56));
-                newY = Math.max(0, Math.min(newY, window.innerHeight - 56));
+                const btnSize = window.innerWidth <= 768 ? 52 : 56;
+                const maxX = Math.max(0, window.innerWidth - btnSize - 10);
+                const maxY = Math.max(0, window.innerHeight - btnSize - 10);
 
-                this.bubbleX = newX;
-                this.bubbleY = newY;
+                this.bubbleX = Math.max(10, Math.min(newX, maxX));
+                this.bubbleY = Math.max(10, Math.min(newY, maxY));
             }
         },
 
@@ -754,20 +804,26 @@ function aiChatBubble() {
             btn.removeEventListener('pointermove', this._onPointerMove);
             btn.removeEventListener('pointerup', this._onPointerUp);
             btn.removeEventListener('pointercancel', this._onPointerUp);
-            btn.releasePointerCapture(e.pointerId);
+            try {
+                btn.releasePointerCapture(e.pointerId);
+            } catch (err) {}
 
             if (this.dragMoved) {
                 // Save position
                 try {
                     localStorage.setItem('ai_bubble_pos', JSON.stringify({ x: this.bubbleX, y: this.bubbleY }));
                 } catch (e) {}
+            } else {
+                // User tapped without moving
+                this.openDrawer();
             }
 
             this.isDragging = false;
+            this.dragMoved = false;
         },
 
         handleBubbleClick() {
-            // Only open drawer if we didn't just drag
+            // Backup for standard clicks
             if (!this.dragMoved) {
                 this.openDrawer();
             }
@@ -1003,5 +1059,15 @@ function aiChatBubble() {
             return html;
         }
     };
+}
+
+// Explicitly register with Alpine and window for maximum compatibility across devices
+window.aiChatBubble = aiChatBubble;
+if (window.Alpine) {
+    Alpine.data('aiChatBubble', aiChatBubble);
+} else {
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('aiChatBubble', aiChatBubble);
+    });
 }
 </script>

@@ -32,6 +32,15 @@ class PaymentController extends Controller
         ]);
 
         $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        // Block checkout if subscriptions are disabled
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return redirect()->route('dashboard.digilearn')
+                ->with('info', 'All learning content is currently free! No subscription or payment is required.');
+        }
 
         // Check if user is suspended
         if ($user->isSuspended()) {

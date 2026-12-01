@@ -242,20 +242,21 @@
             display: flex;
             flex-direction: column;
             scrollbar-width: thin;
-            scrollbar-color: var(--gray-400) transparent;
+            scrollbar-color: transparent transparent;
+            transition: scrollbar-color 0.3s ease;
             scroll-behavior: smooth;
             max-height: calc(100vh - (64px + var(--safe-area-inset-top))) !important;
         }
 
-        /* Custom scrollbar for sidebar content */
-        .sidebar-content::-webkit-scrollbar {
-            width: 4px;
-            opacity: 0;
-            transition: opacity 0.3s ease;
+        .youtube-sidebar:hover .sidebar-content,
+        .sidebar-content:hover {
+            scrollbar-color: var(--gray-400) transparent;
         }
 
-        .sidebar-content:hover::-webkit-scrollbar {
-            opacity: 1;
+        /* Custom scrollbar for sidebar content */
+        .sidebar-content::-webkit-scrollbar {
+            width: 6px;
+            background: transparent;
         }
 
         .sidebar-content::-webkit-scrollbar-track {
@@ -263,13 +264,35 @@
             margin: 8px 0;
         }
 
+        /* Disappear when cursor is moved from sidebar */
         .sidebar-content::-webkit-scrollbar-thumb {
+            background: transparent;
+            border-radius: 9999px;
+            transition: background 0.3s ease, background-color 0.3s ease;
+        }
+
+        /* Nicely appear when cursor is on sidebar */
+        .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+        .sidebar-content:hover::-webkit-scrollbar-thumb {
             background: var(--gray-400);
-            border-radius: 4px;
         }
 
         .sidebar-content::-webkit-scrollbar-thumb:hover {
             background: var(--gray-500);
+        }
+
+        [data-theme="dark"] .youtube-sidebar:hover .sidebar-content,
+        [data-theme="dark"] .sidebar-content:hover {
+            scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+        }
+
+        [data-theme="dark"] .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+        [data-theme="dark"] .sidebar-content:hover::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+        }
+
+        [data-theme="dark"] .sidebar-content::-webkit-scrollbar-thumb:hover {
+            background: rgba(203, 213, 225, 0.7);
         }
 
         .sidebar-section {
@@ -503,12 +526,25 @@
         @media (max-width: 768px) {
             .youtube-sidebar {
                 transform: translateX(-100%);
-                width: 280px;
+                width: min(260px, 78vw) !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
                 transition: transform 0.3s ease;
+                overflow: hidden !important;
             }
 
             .youtube-sidebar.mobile-open {
                 transform: translateX(0);
+                touch-action: pan-y !important;
+            }
+
+            .sidebar-content {
+                height: 100% !important;
+                max-height: 100% !important;
+                overflow-y: scroll !important;
+                -webkit-overflow-scrolling: touch !important;
+                touch-action: pan-y !important;
+                padding-bottom: calc(env(safe-area-inset-bottom, 20px) + 5rem) !important;
             }
 
             /* Main content takes full width on mobile */
@@ -520,7 +556,8 @@
             }
 
             .top-header {
-                padding-left: 0 !important;
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
                 width: 100% !important;
                 max-width: 100vw !important;
                 box-sizing: border-box !important;
@@ -543,14 +580,14 @@
 
             /* Ensure sidebar is never collapsed on mobile when open */
             .youtube-sidebar.mobile-open.collapsed {
-                width: 280px;
+                width: min(260px, 78vw) !important;
             }
         }
 
         /* Extra small mobile devices */
         @media (max-width: 480px) {
             .youtube-sidebar {
-                width: 260px;
+                width: min(260px, 78vw) !important;
             }
 
             .sidebar-header {

@@ -9,6 +9,11 @@ class PricingController extends Controller
 {
     public function index()
     {
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return redirect()->route('dashboard.digilearn')
+                ->with('info', 'All learning content on DigiLearn is currently free! No subscription or payment required.');
+        }
+
         $pricingPlans = PricingPlan::where('is_active', true)
             ->where('period', '!=', 'termly')
             ->whereNotIn('slug', ['school-pro', 'enterprise'])
@@ -21,6 +26,10 @@ class PricingController extends Controller
 
     public function show(Request $request)
     {
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return redirect()->route('dashboard.digilearn')
+                ->with('info', 'All learning content on DigiLearn is currently free! No subscription or payment required.');
+        }
         $planId = $request->query('planId');
 
         if ($planId) {

@@ -597,6 +597,13 @@
         </div>
     </header>
 
+    @guest
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 0.75rem 1.5rem; margin: 0.75rem 1rem 0; border-radius: 0.5rem; font-size: 0.875rem;">
+            <i class="fas fa-info-circle" style="margin-right: 0.4rem;"></i>
+            <strong>Guest Mode:</strong> You can complete these essay questions for self-practice. To save your submission and receive automated AI/instructor grading, please <a href="{{ route('signup') }}" style="color: #1d4ed8; font-weight: 700; text-decoration: underline;">create a free account</a> or <a href="{{ route('login') }}" style="color: #1d4ed8; font-weight: 700; text-decoration: underline;">log in</a>.
+        </div>
+    @endguest
+
     @if(session('error') || $errors->any())
         <div style="background: #fee2e2; border: 1px solid #ef4444; color: #b91c1c; padding: 0.85rem 1.5rem; margin: 0.75rem 1rem 0; border-radius: 0.5rem; display: flex; align-items: center; justify-content: space-between; z-index: 100; position: relative;">
             <div>

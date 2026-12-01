@@ -477,6 +477,18 @@
             </ul>
         </div>
 
+        @guest
+        <!-- Guest Notice Banner -->
+        <div style="background: rgba(38, 119, 184, 0.08); border: 1px solid rgba(38, 119, 184, 0.25); border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 2rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.9rem; line-height: 1.5;">
+                <i class="fas fa-info-circle" style="color: #2677B8; font-size: 1.15rem; flex-shrink: 0;"></i>
+                <span>
+                    <strong>Guest Mode:</strong> You can take this quiz freely and review your answers immediately after submitting. Please note that your score will not be saved to a profile unless you <a href="{{ route('signup') }}" style="color: #2677B8; font-weight: 700; text-decoration: underline;">create a free account</a> or <a href="{{ route('login') }}" style="color: #2677B8; font-weight: 700; text-decoration: underline;">log in</a>.
+                </span>
+            </div>
+        </div>
+        @endguest
+
         <!-- Action Area -->
         <div class="action-area">
             <button class="btn-start" id="btnStartQuiz">

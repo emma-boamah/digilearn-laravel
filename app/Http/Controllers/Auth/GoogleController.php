@@ -137,6 +137,8 @@ class GoogleController extends Controller
                 'session_id' => $request->session()->getId()
             ]);
 
+            $this->sanitizeIntendedUrl();
+
             // 🔹 Role-based redirect
             if ($user->is_admin || $user->is_superuser) {
                 return redirect()->intended(route('admin.dashboard'));

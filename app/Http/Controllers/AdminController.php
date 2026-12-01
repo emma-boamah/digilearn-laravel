@@ -6960,15 +6960,16 @@ class AdminController extends Controller
     }
 
     /**
-     * Show platform settings (tutor commission, payouts, etc.).
+     * Show platform settings (tutor commission, payouts, subscription mode, etc.).
      */
     public function platformSettings()
     {
         $commissionRate = \App\Models\PlatformSetting::getValue('tutor_commission_rate', 0.15) * 100;
         $minPayout = \App\Models\PlatformSetting::getValue('min_payout_amount', 50.00);
         $processingDays = \App\Models\PlatformSetting::getValue('payout_processing_days', 3);
+        $subscriptionsEnabled = \App\Models\PlatformSetting::isSubscriptionEnabled();
 
-        return view('admin.platform-settings', compact('commissionRate', 'minPayout', 'processingDays'));
+        return view('admin.platform-settings', compact('commissionRate', 'minPayout', 'processingDays', 'subscriptionsEnabled'));
     }
 
     /**
@@ -6980,13 +6981,99 @@ class AdminController extends Controller
             'tutor_commission_rate' => 'required|numeric|min:0|max:100',
             'min_payout_amount' => 'required|numeric|min:1',
             'payout_processing_days' => 'required|integer|min:1',
+            'subscriptions_enabled' => 'nullable|boolean',
         ]);
+
+        $subscriptionsEnabled = $request->has('subscriptions_enabled') ? (bool) $request->input('subscriptions_enabled') : false;
 
         \App\Models\PlatformSetting::setValue('tutor_commission_rate', $request->tutor_commission_rate / 100, 'decimal', 'Tutor platform commission percentage', Auth::id());
         \App\Models\PlatformSetting::setValue('min_payout_amount', $request->min_payout_amount, 'decimal', 'Minimum payout withdrawal threshold in GHS', Auth::id());
         \App\Models\PlatformSetting::setValue('payout_processing_days', $request->payout_processing_days, 'integer', 'Standard payout processing days', Auth::id());
+        \App\Models\PlatformSetting::setValue('subscriptions_enabled', $subscriptionsEnabled, 'boolean', 'Global platform subscription/monetization requirement toggle', Auth::id());
 
-        return redirect()->back()->with('success', 'Platform settings updated successfully.');
+        $statusAffirmation = $subscriptionsEnabled
+            ? 'Platform is in Subscription Mode. Content paywalls and pricing plans are active.'
+            : 'Platform is in Free Access Mode. All learning content is free and accessible without a subscription.';
+
+        return redirect()->back()->with('success', 'Platform settings updated successfully. ' . $statusAffirmation);
+    }
+
+    /**
+     * Toggle platform subscription/monetization mode with admin password verification.
+     */
+    public function toggleSubscriptionMode(Request $request)
+    {
+        $request->validate([
+            'enabled' => 'required|boolean',
+            'password' => 'required|string',
+        ]);
+
+        $admin = Auth::user();
+        $inputAuth = trim($request->password);
+        $isAuthorized = false;
+
+        // 1. Verify against superuser account password (the Secondary Security Key)
+        if (\Illuminate\Support\Facades\Hash::check($inputAuth, $admin->password)) {
+            $isAuthorized = true;
+        }
+
+        // 2. Also allow any valid superuser recovery code
+        if (!$isAuthorized) {
+            $recoveryCode = \App\Models\SuperuserRecoveryCode::where('code', $inputAuth)
+                ->where('user_id', $admin->id)
+                ->first();
+
+            if ($recoveryCode) {
+                $isAuthorized = true;
+                // Log and consume recovery code
+                Log::channel('security')->info('recovery_code_used_for_platform_mode_toggle', [
+                    'admin_id' => $admin->id,
+                    'code' => $inputAuth,
+                    'ip' => request()->ip(),
+                ]);
+                $recoveryCode->delete();
+            }
+        }
+
+        if (!$isAuthorized) {
+            Log::channel('security')->warning('failed_subscription_mode_toggle_password', [
+                'admin_id' => $admin->id,
+                'ip' => request()->ip(),
+                'timestamp' => now()->toISOString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Incorrect password or recovery code. Authorization failed.'
+            ], 422);
+        }
+
+        $newMode = (bool) $request->input('enabled');
+        \App\Models\PlatformSetting::setValue(
+            'subscriptions_enabled',
+            $newMode,
+            'boolean',
+            'Global platform subscription/monetization requirement toggle',
+            $admin->id
+        );
+
+        Log::channel('security')->info('subscription_mode_toggled', [
+            'admin_id' => $admin->id,
+            'new_mode' => $newMode ? 'subscription_mode' : 'free_mode',
+            'ip' => request()->ip(),
+            'timestamp' => now()->toISOString()
+        ]);
+
+        $message = $newMode
+            ? 'Switched to Subscription Mode. Content paywalls and pricing plans are now active.'
+            : 'Switched to Free Access Mode. All learning content is now free and open for all users and guests!';
+
+        return response()->json([
+            'success' => true,
+            'subscriptions_enabled' => $newMode,
+            'mode_title' => $newMode ? 'Subscription Mode' : 'Free Access Mode',
+            'message' => $message
+        ]);
     }
 
     /**

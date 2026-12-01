@@ -310,9 +310,11 @@
                         <li>
                             <a href="{{ route('contact') }}">Contact</a>
                         </li>
+                        @if(\App\Models\PlatformSetting::isSubscriptionEnabled())
                         <li>
                             <a href="{{ route('pricing') }}">Pricing</a>
                         </li>
+                        @endif
                     </ul>
                 </div>
                 <div class="link-group">

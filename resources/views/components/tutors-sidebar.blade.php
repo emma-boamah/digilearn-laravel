@@ -1,12 +1,35 @@
 <style nonce="{{ request()->attributes->get('csp_nonce') }}">
+    .youtube-sidebar {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow: hidden !important;
+    }
+
+    .youtube-sidebar .sidebar-content {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+        touch-action: pan-y !important;
+        overscroll-behavior-y: contain !important;
+        padding-bottom: calc(env(safe-area-inset-bottom, 20px) + 4rem) !important;
+    }
+
     .sidebar-scrollable {
         display: flex;
         flex-direction: column;
-        height: 100%;
-        min-height: 0;
+        height: auto;
+        min-height: min-content;
+        flex: 1 0 auto;
         gap: 0.5rem;
         width: 100%;
-        overflow: hidden;
+        overflow: visible;
         transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
@@ -16,7 +39,23 @@
     }
 
     .sidebar-section:last-child {
-        padding-bottom: 1rem;
+        padding-bottom: 1.5rem;
+    }
+
+    @media (max-width: 768px) {
+        .youtube-sidebar {
+            width: min(260px, 78vw) !important;
+        }
+
+        .youtube-sidebar.collapsed,
+        .youtube-sidebar.mobile-open.collapsed {
+            width: min(260px, 78vw) !important;
+        }
+
+        .youtube-sidebar .sidebar-content {
+            overflow-y: scroll !important;
+            padding-bottom: calc(env(safe-area-inset-bottom, 20px) + 5rem) !important;
+        }
     }
 </style>
 
@@ -48,7 +87,7 @@
                     <span class="sidebar-menu-text"><span class="full-label">Find Tutors</span><span class="short-label">Tutors</span></span>
                     <div class="tooltip">Find Tutors</div>
                 </a>
-                @if(!auth()->user()->tutorProfile)
+                @if(!auth()->user()?->tutorProfile)
                     <a href="{{ route('tutors.apply') }}"
                         class="sidebar-menu-item {{ request()->routeIs('tutors.apply') ? 'active' : '' }}">
                         <svg class="sidebar-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">

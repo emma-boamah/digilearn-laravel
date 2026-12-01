@@ -24,7 +24,7 @@ class DocumentController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $selectedLevelGroup = $request->query('level_group', $user->current_level_group ?? session('selected_level_group', 'jhs'));
+        $selectedLevelGroup = $request->query('level_group', $user?->current_level_group ?? session('selected_level_group', 'jhs'));
         
         if (!session('selected_level_group')) {
             session(['selected_level_group' => $selectedLevelGroup]);
@@ -287,7 +287,7 @@ class DocumentController extends Controller
         ];
 
         $user = Auth::user();
-        $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group', 'jhs');
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group', 'jhs');
 
         // Fetch pre-computed background SQ3R cognitive analysis from database
         $sq3rAnalysis = $document->sq3rAnalysis;
@@ -496,7 +496,7 @@ PROMPT;
         // Check if this is an AJAX request to check document existence
         if (request()->ajax() || request()->wantsJson()) {
             $user = Auth::user();
-            $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group');
+            $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
 
             if (!$selectedLevelGroup) {
                 return response()->json([
@@ -518,7 +518,7 @@ PROMPT;
         }
 
         $user = Auth::user();
-        $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
 
         // Check if user has selected a level group
         if (!$selectedLevelGroup) {
@@ -587,7 +587,7 @@ PROMPT;
     public function viewDocumentContent($lessonId, $type)
     {
         $user = Auth::user();
-        $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
 
         // Check if user has selected a level group
         if (!$selectedLevelGroup) {
@@ -858,7 +858,7 @@ PROMPT;
     public function createPpt($lessonId)
     {
         $user = Auth::user();
-        $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
 
         // Check if user has selected a level group
         if (!$selectedLevelGroup) {
@@ -933,7 +933,7 @@ PROMPT;
         ]);
 
         $user = Auth::user();
-        $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
 
         // Check if user has selected a level group
         if (!$selectedLevelGroup) {
@@ -975,7 +975,7 @@ PROMPT;
         ]);
 
         $user = Auth::user();
-        $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
 
         // Check if user has selected a level group
         if (!$selectedLevelGroup) {
@@ -1010,7 +1010,7 @@ PROMPT;
         ]);
 
         $user = Auth::user();
-        $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group');
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
 
         // Check if user has selected a level group
         if (!$selectedLevelGroup) {

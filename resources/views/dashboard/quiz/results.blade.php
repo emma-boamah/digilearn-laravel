@@ -1880,11 +1880,11 @@
                 </div>
 
                 <div class="nav-section">
-                    <div class="nav-title">ACCOUNT</div>
-                    <a href="{{ route('dashboard.main') }}" class="nav-item">
+                    <div class="nav-title">{{ auth()->check() ? 'ACCOUNT' : 'NAVIGATION' }}</div>
+                    <a href="{{ auth()->check() ? route('dashboard.main') : route('dashboard.digilearn') }}" class="nav-item">
                         <i class="fas fa-tachometer-alt"></i>
-                        <span>Back to Dashboard</span>
-                        <div class="tooltip">Back to Dashboard</div>
+                        <span>{{ auth()->check() ? 'Back to Dashboard' : 'Browse Lessons' }}</span>
+                        <div class="tooltip">{{ auth()->check() ? 'Back to Dashboard' : 'Browse Lessons' }}</div>
                     </a>
                 </div>
             </nav>
@@ -1916,6 +1916,21 @@
                     @endif
                 </p>
             </div>
+
+            @guest
+            <div style="margin-bottom: 1.5rem; padding: 1rem 1.25rem; background: linear-gradient(135deg, rgba(29, 78, 216, 0.08), rgba(16, 185, 129, 0.08)); border: 1px solid rgba(29, 78, 216, 0.25); border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">
+                <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.92rem; color: var(--gray-700, #374151);">
+                    <i class="fas fa-info-circle" style="color: var(--primary-blue, #1D4ED8); font-size: 1.2rem; flex-shrink: 0;"></i>
+                    <span>
+                        <strong>Guest Mode Result:</strong> Your score is shown below for practice, but this attempt was <strong>not recorded</strong>. Sign in or create a free account to track your quiz scores and streaks!
+                    </span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <a href="{{ route('signup') }}" style="background: var(--primary-blue, #1D4ED8); color: #ffffff; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.85rem; font-weight: 600; text-decoration: none; white-space: nowrap;">Create Free Account</a>
+                    <a href="{{ route('login') }}" style="border: 1px solid var(--primary-blue, #1D4ED8); color: var(--primary-blue, #1D4ED8); padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.85rem; font-weight: 600; text-decoration: none; white-space: nowrap;">Log In</a>
+                </div>
+            </div>
+            @endguest
 
             <!-- Performance Cards -->
             @php
@@ -2690,7 +2705,7 @@
     </div>
 
     <!-- Quiz Rating Modal -->
-    @if(!$hasRated)
+    @if(!$hasRated && auth()->check())
         <div class="rating-modal-overlay" id="ratingModal">
             <div class="rating-modal">
                 <button class="modal-close" onclick="closeRatingModal()">×</button>

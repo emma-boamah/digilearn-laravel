@@ -208,22 +208,21 @@
             display: flex;
             flex-direction: column;
             scrollbar-width: thin;
-            /* For Firefox */
-            scrollbar-color: var(--gray-400) transparent;
-            /* For Firefox */
+            scrollbar-color: transparent transparent;
+            transition: scrollbar-color 0.3s ease;
             scroll-behavior: smooth;
             max-height: calc(100vh - (64px + var(--safe-area-inset-top))) !important;
         }
 
-        /* Custom scrollbar for sidebar content */
-        .sidebar-content::-webkit-scrollbar {
-            width: 4px;
-            opacity: 0;
-            transition: opacity 0.3s ease;
+        .youtube-sidebar:hover .sidebar-content,
+        .sidebar-content:hover {
+            scrollbar-color: var(--gray-400) transparent;
         }
 
-        .sidebar-content:hover::-webkit-scrollbar {
-            opacity: 1;
+        /* Custom scrollbar for sidebar content */
+        .sidebar-content::-webkit-scrollbar {
+            width: 6px;
+            background: transparent;
         }
 
         .sidebar-content::-webkit-scrollbar-track {
@@ -231,13 +230,35 @@
             margin: 8px 0;
         }
 
+        /* Disappear when cursor is moved from sidebar */
         .sidebar-content::-webkit-scrollbar-thumb {
+            background: transparent;
+            border-radius: 9999px;
+            transition: background 0.3s ease, background-color 0.3s ease;
+        }
+
+        /* Nicely appear when cursor is on sidebar */
+        .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+        .sidebar-content:hover::-webkit-scrollbar-thumb {
             background: var(--gray-400);
-            border-radius: 4px;
         }
 
         .sidebar-content::-webkit-scrollbar-thumb:hover {
             background: var(--gray-500);
+        }
+
+        [data-theme="dark"] .youtube-sidebar:hover .sidebar-content,
+        [data-theme="dark"] .sidebar-content:hover {
+            scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+        }
+
+        [data-theme="dark"] .youtube-sidebar:hover .sidebar-content::-webkit-scrollbar-thumb,
+        [data-theme="dark"] .sidebar-content:hover::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+        }
+
+        [data-theme="dark"] .sidebar-content::-webkit-scrollbar-thumb:hover {
+            background: rgba(203, 213, 225, 0.7);
         }
 
         /* Ensure sidebar sections distribute space properly */
@@ -1765,9 +1786,10 @@
             }
 
             .top-header {
-                padding-left: 0.75rem !important;
-                padding-right: 0.75rem !important;
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
                 width: 100vw !important;
+                box-sizing: border-box !important;
             }
 
             .main-content {
@@ -1863,8 +1885,8 @@
             }
 
             .youtube-sidebar {
-                width: 280px;
-                /* Full width on mobile */
+                width: min(260px, 78vw) !important;
+                /* Adjusted drawer width on mobile */
                 transform: translateX(-100%);
                 transition: transform 0.3s ease, width 0.3s ease;
             }
@@ -2025,8 +2047,8 @@
                 /* Dynamic viewport height for mobile browsers */
                 transform: translateX(-100%);
                 transition: transform 0.3s ease, width 0.3s ease;
-                width: 280px;
-                /* Adjusted width for mobile */
+                width: min(260px, 78vw) !important;
+                padding-top: calc(60px + var(--safe-area-inset-top)) !important;
             }
 
             .youtube-sidebar.mobile-open {
@@ -2060,12 +2082,14 @@
 
             /* Ensure sidebar toggle is visible and tappable on mobile */
             .sidebar-toggle-btn {
-                display: flex;
+                display: flex !important;
                 min-width: 44px;
                 min-height: 44px;
                 padding: 10px;
-                z-index: 2001;
+                z-index: 2002;
                 position: relative;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
             }
 
             .hamburger-icon {
@@ -2123,7 +2147,7 @@
                 opacity: 0;
                 visibility: hidden;
                 transition: all 0.3s ease;
-                pointer-events: auto;
+                pointer-events: none;
                 touch-action: none;
             }
 
@@ -2144,10 +2168,11 @@
             .sidebar-overlay.active {
                 opacity: 1;
                 visibility: visible;
+                pointer-events: auto;
             }
 
             /* Prevent body scrolling when sidebar is open */
-            .body.sidebar-open {
+            body.sidebar-open {
                 overflow: hidden;
             }
 
@@ -2685,11 +2710,18 @@
             const sidebarContent = document.querySelector('.sidebar-content');
 
 
-            function toggleSidebar() {
+            function toggleSidebar(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+
                 if (window.innerWidth <= 768) {
                     // Mobile behavior - overlay only, no layout changes
                     youtubeSidebar.classList.toggle('mobile-open');
-                    sidebarOverlay.classList.toggle('active');
+                    if (sidebarOverlay) {
+                        sidebarOverlay.classList.toggle('active');
+                    }
                     body.classList.toggle('sidebar-open');
 
                     // Reset scroll position when opening sidebar
@@ -2697,17 +2729,19 @@
                         sidebarContent.scrollTop = 0;
                     }
                 } else {
-                    // Desktop behavior - layout changes
+                    // Desktop behavior - CSS sibling selectors adjust header, filters, and main content
                     youtubeSidebar.classList.toggle('collapsed');
 
-                    // Update header position
-                    updateHeaderPosition();
+                    if (typeof updateHeaderPosition === 'function') {
+                        updateHeaderPosition();
+                    }
 
                     // Reset scroll position when collapsing/expanding
                     if (sidebarContent) {
                         sidebarContent.scrollTop = 0;
                     }
                 }
+            }
             window.toggleSidebar = toggleSidebar;
 
             if (sidebarToggle) {
@@ -2720,15 +2754,6 @@
                     youtubeSidebar.classList.remove('mobile-open');
                     sidebarOverlay.classList.remove('active');
                     body.classList.remove('sidebar-open');
-                });
-            }
-
-            // Prevent scrolling when sidebar is open on mobile
-            if (youtubeSidebar) {
-                youtubeSidebar.addEventListener('pointermove', function (e) {
-                    if (window.innerWidth <= 768 && this.classList.contains('mobile-open') && e.pointerType === 'touch') {
-                        e.preventDefault();
-                    }
                 });
             }
 
@@ -3195,7 +3220,9 @@
 
     </script>
     
-    
+    @auth
+        @include('components.ai-chat-bubble')
+    @endauth
 </body>
 
 </html>

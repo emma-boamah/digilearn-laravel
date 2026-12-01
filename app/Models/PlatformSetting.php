@@ -61,6 +61,15 @@ class PlatformSetting extends Model
         );
     }
 
+    /**
+     * Check if global subscriptions/monetization mode is enabled.
+     * Defaults to true if not set.
+     */
+    public static function isSubscriptionEnabled(): bool
+    {
+        return (bool) static::getValue('subscriptions_enabled', true);
+    }
+
     public function updater()
     {
         return $this->belongsTo(User::class, 'updated_by');

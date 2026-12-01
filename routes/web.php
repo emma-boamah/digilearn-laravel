@@ -253,18 +253,61 @@ Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
 
+// Level selection, lessons, and quizzes (Accessible to authenticated users or guests in Free Access Mode)
+Route::middleware(['subscribed'])->group(function () {
+    Route::get('/dashboard/main', [DashboardController::class, 'main'])->name('dashboard.main');
+    Route::get('/dashboard/level-selection', [DashboardController::class, 'levelSelection'])->name('dashboard.level-selection');
+    Route::get('/dashboard/change-level', [DashboardController::class, 'levelSelection'])->name('dashboard.change-level');
+    Route::get('/dashboard/level-group/{groupId}', [DashboardController::class, 'showLevelGroup'])->name('dashboard.level-group');
+    Route::post('/dashboard/select-level-group/{groupId}', [DashboardController::class, 'selectLevelGroup'])->name('dashboard.select-level-group');
+    Route::get('/dashboard/digilearn', [DashboardController::class, 'digilearn'])->name('dashboard.digilearn');
+    Route::get('/dashboard/load-more-lessons', [DashboardController::class, 'loadMoreLessons'])->name('dashboard.load-more-lessons');
+    Route::get('/api/dashboard/search-lessons', [DashboardController::class, 'searchLessons'])->name('api.dashboard.search-lessons');
+
+    // Library & Document browsing
+    Route::get('/dashboard/library', [DocumentController::class, 'index'])->name('dashboard.library');
+    Route::get('/dashboard/documents', [DocumentController::class, 'index'])->name('dashboard.documents');
+    Route::get('/dashboard/library/document/{docId}', [DocumentController::class, 'openLibraryDocument'])->name('dashboard.library.document');
+
+    // University browsing
+    Route::get('/dashboard/university/years', [DashboardController::class, 'universityYears'])->name('dashboard.university.years');
+    Route::post('/dashboard/university/year/{yearId}', [DashboardController::class, 'selectUniversityYear'])->name('dashboard.university.select-year');
+    Route::get('/dashboard/university/{yearId}/programs', [DashboardController::class, 'universityPrograms'])->name('dashboard.university.programs');
+    Route::get('/dashboard/university/{yearId}/program/{programId}/courses', [DashboardController::class, 'programCourses'])->name('dashboard.university.program.courses');
+    Route::get('/dashboard/university/{yearId}/program/{programId}/course/{courseId}/lessons', [DashboardController::class, 'courseLessons'])->name('dashboard.university.course.lessons');
+    Route::get('/dashboard/university/course/{courseId}/lessons', [DashboardController::class, 'courseLessonsById'])->name('dashboard.university.course.lessons.by-id');
+
+    // Lessons & Document viewing (Read-only for guests)
+    Route::get('/dashboard/lesson/{lessonId}/comments', [DashboardController::class, 'getComments'])->name('dashboard.lesson.comments');
+    Route::middleware(['decode.obfuscated'])->group(function () {
+        Route::get('/dashboard/lesson/{lessonId}', [DashboardController::class, 'viewLesson'])->name('dashboard.lesson.view');
+        Route::get('/dashboard/lesson/{lessonId}/document/{type}', [DocumentController::class, 'viewDocument'])->name('dashboard.lesson.document')->where('type', 'pdf|ppt');
+        Route::get('/dashboard/lesson/{lessonId}/document/{type}/content', [DocumentController::class, 'viewDocumentContent'])->name('dashboard.lesson.document.content')->where('type', 'pdf|ppt');
+    });
+
+    // Quizzes (Guests can take quizzes & view results in Free Access Mode without saving progress)
+    Route::prefix('quiz')->name('quiz.')->middleware(['decode.obfuscated'])->group(function () {
+        Route::get('/', [QuizController::class, 'index'])->name('index');
+        Route::get('/{quizId}/instructions', [QuizController::class, 'instructions'])->name('instructions');
+        Route::get('/{quizId}/take', [QuizController::class, 'take'])->name('take');
+        Route::get('/{quizId}/essay', [QuizController::class, 'takeEssay'])->name('essay');
+        Route::post('/{quizId}/submit', [QuizController::class, 'submit'])->name('submit');
+        Route::post('/{quizId}/essay/submit', [QuizController::class, 'submitEssay'])->name('essay.submit');
+        Route::post('/{quizId}/violation', [QuizController::class, 'violation'])->name('violation');
+        Route::post('/{quizId}/heartbeat', [QuizController::class, 'heartbeat'])->name('heartbeat');
+        Route::get('/results', [QuizController::class, 'results'])->name('results');
+    });
+    Route::middleware(['decode.obfuscated'])->group(function () {
+        Route::get('/api/quiz/{quizId}/reviews', [QuizController::class, 'getReviews'])->name('api.quiz.reviews');
+    });
+});
+
 /*
  |--------------------------------------------------------------------------
  | Dashboard Routes (Authenticated Users)
  |--------------------------------------------------------------------------
  */
 Route::middleware(['auth'])->group(function () {
-    // Level selection and dashboard - unified method handles both initial selection and changes
-    Route::get('/dashboard/level-selection', [DashboardController::class, 'levelSelection'])->name('dashboard.level-selection');
-    Route::get('/dashboard/level-group/{groupId}', [DashboardController::class, 'showLevelGroup'])->name('dashboard.level-group');
-    Route::post('/dashboard/select-level-group/{groupId}', [DashboardController::class, 'selectLevelGroup'])->name('dashboard.select-level-group');
-    Route::get('/dashboard/main', [DashboardController::class, 'main'])->name('dashboard.main');
-    Route::get('/dashboard/change-level', [DashboardController::class, 'levelSelection'])->name('dashboard.change-level');
 
     // Guided Learning Routes (FreeCodeCamp-style curriculum learning)
     Route::prefix('guided-learning')->name('guided-learning.')->group(function () {
@@ -399,29 +442,21 @@ Route::middleware(['auth'])->group(function () {
     // Restricted Premium Routes (Subscribed only)
     Route::middleware(['subscribed'])->group(
         function () {
-            Route::get('/dashboard/digilearn', [DashboardController::class, 'digilearn'])->name('dashboard.digilearn');
-            Route::get('/dashboard/load-more-lessons', [DashboardController::class, 'loadMoreLessons'])->name('dashboard.load-more-lessons');
             Route::get('/dashboard/personalized', [DashboardController::class, 'personalized'])->name('dashboard.personalized');
             Route::get('/dashboard/shop', [DashboardController::class, 'shop'])->name('dashboard.shop');
-            Route::get('/dashboard/library', [DocumentController::class, 'index'])->name('dashboard.library');
-            Route::get('/dashboard/documents', [DocumentController::class, 'index'])->name('dashboard.documents');
-            Route::get('/dashboard/library/document/{docId}', [DocumentController::class, 'openLibraryDocument'])->name('dashboard.library.document');
             Route::post('/dashboard/document/{docId}/synthesize', [DocumentController::class, 'synthesizeCognitiveStructure'])->name('dashboard.document.synthesize');
             Route::post('/dashboard/document/evaluate-recall', [DocumentController::class, 'evaluateRecallCheck'])->name('dashboard.document.evaluate-recall');
 
-            // Lessons
+            // Lesson Interactions & Documents (Authenticated Users Only)
             Route::middleware(['decode.obfuscated'])->group(
                 function () {
-                Route::get('/dashboard/lesson/{lessonId}', [DashboardController::class, 'viewLesson'])->name('dashboard.lesson.view');
                 Route::post('/dashboard/lesson/{lessonId}/notes', [DashboardController::class, 'saveNotes'])->name('dashboard.lesson.notes');
                 Route::post('/dashboard/lesson/{lessonId}/comment', [DashboardController::class, 'postComment'])->name('dashboard.lesson.comment');
                 Route::get('/dashboard/lesson/{lessonId}/check-saved', [DashboardController::class, 'checkLessonSaved'])->name('dashboard.lesson.check-saved');
                 Route::post('/dashboard/lesson/{lessonId}/save', [DashboardController::class, 'saveLesson'])->name('dashboard.lesson.save');
                 Route::delete('/dashboard/lesson/{lessonId}/unsave', [DashboardController::class, 'unsaveLesson'])->name('dashboard.lesson.unsave');
 
-                // Documents
-                Route::get('/dashboard/lesson/{lessonId}/document/{type}', [DocumentController::class, 'viewDocument'])->name('dashboard.lesson.document')->where('type', 'pdf|ppt');
-                Route::get('/dashboard/lesson/{lessonId}/document/{type}/content', [DocumentController::class, 'viewDocumentContent'])->name('dashboard.lesson.document.content')->where('type', 'pdf|ppt');
+                // Document Mutations
                 Route::post('/dashboard/lesson/{lessonId}/document/{type}/save', [DocumentController::class, 'saveDocumentChanges'])->name('dashboard.lesson.document.save')->where('type', 'pdf|ppt');
                 Route::get('/dashboard/lesson/{lessonId}/ppt/create', [DocumentController::class, 'createPpt'])->name('dashboard.lesson.ppt.create');
                 Route::post('/dashboard/lesson/{lessonId}/ppt/store', [DocumentController::class, 'storePpt'])->name('dashboard.lesson.ppt.store');
@@ -434,14 +469,6 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/dashboard/lesson/{videoId}/user-notes', [DashboardController::class, 'loadUserNotes'])->name('dashboard.lesson.user-notes.load');
             Route::delete('/dashboard/lesson/{videoId}/user-notes', [DashboardController::class, 'deleteUserNotes'])->name('dashboard.lesson.user-notes.delete');
             Route::get('/dashboard/user-notes', [DashboardController::class, 'getAllUserNotes'])->name('dashboard.user-notes.all');
-
-            // University
-            Route::get('/dashboard/university/years', [DashboardController::class, 'universityYears'])->name('dashboard.university.years');
-            Route::post('/dashboard/university/year/{yearId}', [DashboardController::class, 'selectUniversityYear'])->name('dashboard.university.select-year');
-            Route::get('/dashboard/university/{yearId}/programs', [DashboardController::class, 'universityPrograms'])->name('dashboard.university.programs');
-            Route::get('/dashboard/university/{yearId}/program/{programId}/courses', [DashboardController::class, 'programCourses'])->name('dashboard.university.program.courses');
-            Route::get('/dashboard/university/{yearId}/program/{programId}/course/{courseId}/lessons', [DashboardController::class, 'courseLessons'])->name('dashboard.university.course.lessons');
-            Route::get('/dashboard/university/course/{courseId}/lessons', [DashboardController::class, 'courseLessonsById'])->name('dashboard.university.course.lessons.by-id');
 
             // Saved & Progress
             Route::get('/dashboard/saved-lessons', [DashboardController::class, 'savedLessons'])->name('dashboard.saved-lessons');
@@ -480,32 +507,17 @@ Route::middleware(['auth'])->group(function () {
             }
             );
 
-            // Comments
-            Route::get('/dashboard/lesson/{lessonId}/comments', [DashboardController::class, 'getComments'])->name('dashboard.lesson.comments');
+            // Comment Mutations
             Route::post('/dashboard/lesson/{lessonId}/comment', [DashboardController::class, 'postComment'])->name('dashboard.lesson.comment');
             Route::post('/dashboard/comment/{commentId}/like', [DashboardController::class, 'likeComment'])->name('dashboard.comment.like');
-            Route::put('/dashboard/comment/{commentId}', [DashboardController::class, 'updateComment'])->name('dashboard.comment.update');
+            Route::match(['put', 'post'], '/dashboard/comment/{commentId}', [DashboardController::class, 'updateComment'])->name('dashboard.comment.update');
 
-            // Quiz
+            // Quiz Account Actions
             Route::prefix('quiz')->name('quiz.')->middleware(['decode.obfuscated'])->group(
                 function () {
-                Route::get('/', [QuizController::class, 'index'])->name('index');
-                Route::get('/{quizId}/instructions', [QuizController::class, 'instructions'])->name('instructions');
-                Route::get('/{quizId}/take', [QuizController::class, 'take'])->name('take');
-                Route::get('/{quizId}/essay', [QuizController::class, 'takeEssay'])->name('essay');
-                Route::post('/{quizId}/submit', [QuizController::class, 'submit'])->name('submit');
-                Route::post('/{quizId}/essay/submit', [QuizController::class, 'submitEssay'])->name('essay.submit');
-                Route::post('/{quizId}/violation', [QuizController::class, 'violation'])->name('violation');
                 Route::post('/{quizId}/appeal', [QuizController::class, 'appeal'])->name('appeal');
-                Route::post('/{quizId}/heartbeat', [QuizController::class, 'heartbeat'])->name('heartbeat');
                 Route::post('/{quizId}/rate', [QuizController::class, 'rate'])->name('rate');
-                Route::get('/results', [QuizController::class, 'results'])->name('results');
             }
-            );
-            Route::middleware(['decode.obfuscated'])->group(
-                function () {
-                    Route::get('/api/quiz/{quizId}/reviews', [QuizController::class, 'getReviews'])->name('api.quiz.reviews');
-                }
             );
 
             // Virtual classroom
@@ -583,7 +595,6 @@ Route::middleware(['auth'])->group(function () {
                     return response()->json(['status' => 'ok']);
                 }
             )->name('api.lessons.track-analytics');
-            Route::get('/api/dashboard/search-lessons', [DashboardController::class, 'searchLessons'])->name('api.dashboard.search-lessons');
             Route::post('/api/dashboard/change-plan', [DashboardController::class, 'changePlan'])->name('api.dashboard.change-plan');
 
             // Search Analytics
@@ -699,6 +710,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
             // Platform Settings (Commission & Payout Config)
             Route::get('/platform-settings', [AdminController::class, 'platformSettings'])->name('platform-settings.index');
             Route::post('/platform-settings', [AdminController::class, 'updatePlatformSettings'])->name('platform-settings.update');
+            Route::post('/platform-settings/toggle-subscription-mode', [AdminController::class, 'toggleSubscriptionMode'])->name('platform-settings.toggle-mode');
 
             // Hero Banner Carousel Management
             Route::prefix('hero-banners')->name('hero-banners.')->group(function () {

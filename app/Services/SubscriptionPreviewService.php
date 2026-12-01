@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class SubscriptionPreviewService
 {
-    public function processRelatedLessons(array $lessons, User $user): array
+    public function processRelatedLessons(array $lessons, ?User $user): array
     {
         foreach ($lessons as &$lesson) {
             $lesson['access_info'] = $this->determineAccessLevel($lesson, $user);
@@ -36,10 +36,19 @@ class SubscriptionPreviewService
         return $lessons;
     }
     
-    private function determineAccessLevel(array $lesson, User $user): array
+    private function determineAccessLevel(array $lesson, ?User $user): array
     {
+        // Global Free Access Mode: all lessons have full access
+        if (!\App\Models\PlatformSetting::isSubscriptionEnabled()) {
+            return [
+                'level' => 'full',
+                'reason' => 'free_access_mode',
+                'restricted_fields' => []
+            ];
+        }
+
         // Superuser bypass
-        if ($user->is_superuser) {
+        if ($user && $user->is_superuser) {
             return [
                 'level' => 'full',
                 'reason' => 'superuser',
@@ -70,7 +79,7 @@ class SubscriptionPreviewService
         ];
     }
     
-    private function generateUpgradePrompt(array $lesson, User $user): array
+    private function generateUpgradePrompt(array $lesson, ?User $user): array
     {
         $planName = $this->getRequiredPlanForLevel($lesson['level'] ?? $lesson['grade_level']);
         $planSlug = $this->getRequiredPlanSlugForLevel($lesson['level'] ?? $lesson['grade_level']);
@@ -93,7 +102,7 @@ class SubscriptionPreviewService
             'cta_url' => route('pricing'),
             'required_plan' => $planName,
             'required_plan_slug' => $planSlug,
-            'current_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free'
+            'current_plan' => $user?->currentSubscription?->pricingPlan?->name ?? 'Free'
         ];
     }
     
