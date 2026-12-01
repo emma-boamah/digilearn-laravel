@@ -79,7 +79,7 @@ class SubscriptionPreviewService
         ];
     }
     
-    private function generateUpgradePrompt(array $lesson, User $user): array
+    private function generateUpgradePrompt(array $lesson, ?User $user): array
     {
         $planName = $this->getRequiredPlanForLevel($lesson['level'] ?? $lesson['grade_level']);
         $planSlug = $this->getRequiredPlanSlugForLevel($lesson['level'] ?? $lesson['grade_level']);
@@ -102,7 +102,7 @@ class SubscriptionPreviewService
             'cta_url' => route('pricing'),
             'required_plan' => $planName,
             'required_plan_slug' => $planSlug,
-            'current_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free'
+            'current_plan' => $user?->currentSubscription?->pricingPlan?->name ?? 'Free'
         ];
     }
     

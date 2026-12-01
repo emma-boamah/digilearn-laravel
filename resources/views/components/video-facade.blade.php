@@ -78,7 +78,7 @@ use Illuminate\Support\Str;
             $isBece = str_contains($catSlug, 'bece');
             $isWassce = str_contains($catSlug, 'wassce');
             $currentLevelGroup = $attributes->get('data-selected-level', session('selected_level_group',
-            Auth::user()->current_level_group ?? 'primary-lower'));
+            Auth::user()?->current_level_group ?? 'primary-lower'));
             @endphp
             @if(($isBece && (str_contains(strtolower($currentLevelGroup), 'jhs') || str_contains(strtolower($currentLevelGroup), 'shs'))) || ($isWassce && str_contains(strtolower($currentLevelGroup), 'shs')))
             <div class="category-badge {{ $isBece ? 'bece-badge' : 'wassce-badge' }}">

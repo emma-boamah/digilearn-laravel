@@ -53,7 +53,7 @@
     height: 100%;
     pointer-events: none;
     z-index: 2147483645;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' fill='rgba(0,0,0,0.03)' font-size='12' font-family='Arial' transform='rotate(-45 100 100)'%3EPROCTORED EXAM ID: {{ Auth::id() }}%3C/text%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' fill='rgba(0,0,0,0.03)' font-size='12' font-family='Arial' transform='rotate(-45 100 100)'%3EPROCTORED EXAM ID: {{ Auth::id() ?? 'GUEST' }}%3C/text%3E%3C/svg%3E");
     background-repeat: repeat;
   }
 
@@ -799,6 +799,12 @@
   }
 
   async function requestAppeal() {
+    @guest
+    alert("Practice session flagged for integrity violation. Progress is not recorded in Guest Mode.");
+    submitQuizWithViolation(true);
+    return;
+    @endguest
+
     try {
       await fetch(baseUrl + '/appeal', {
         method: 'POST',

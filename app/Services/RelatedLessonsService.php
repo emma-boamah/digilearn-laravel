@@ -23,7 +23,7 @@ class RelatedLessonsService
         $this->subscriptionPreviewService = $subscriptionPreviewService;
     }
     
-    public function getRelatedLessons(array $currentLesson, User $user, array $filters = []): array
+    public function getRelatedLessons(array $currentLesson, ?User $user, array $filters = []): array
     {
         // Standardize current lesson
         $currentLesson['level'] = $currentLesson['level'] ?? $currentLesson['grade_level'] ?? 'Primary 1';
@@ -43,12 +43,12 @@ class RelatedLessonsService
             $currentLesson['instructor'] = $currentLesson['instructor'] ?? 'Unknown';
         }
         
-        $cacheKey = $this->generateCacheKey($currentLesson['id'], $user->id, $filters);
+        $cacheKey = $this->generateCacheKey((int) $currentLesson['id'], $user?->id ?? 0, $filters);
         
         return Cache::remember($cacheKey, $this->getCacheTTL(), function () use ($currentLesson, $user, $filters) {
             Log::info('Computing related lessons cache miss', [
                 'lesson_id' => $currentLesson['id'],
-                'user_id' => $user->id,
+                'user_id' => $user?->id ?? 'guest',
                 'filters' => $filters
             ]);
             
@@ -56,7 +56,7 @@ class RelatedLessonsService
         });
     }
     
-    private function computeRelatedLessons(array $currentLesson, User $user, array $filters): array
+    private function computeRelatedLessons(array $currentLesson, ?User $user, array $filters): array
     {
         // 1. Get candidate lessons from appropriate source
         $candidates = $this->getCandidateLessons($currentLesson, $user, $filters);
@@ -82,7 +82,7 @@ class RelatedLessonsService
         return $this->subscriptionPreviewService->processRelatedLessons($limitedLessons, $user);
     }
     
-    private function calculateRelatedLessonScore(array $currentLesson, array $candidate, User $user): float
+    private function calculateRelatedLessonScore(array $currentLesson, array $candidate, ?User $user): float
     {
         $score = 0;
         
@@ -161,7 +161,7 @@ class RelatedLessonsService
         return 0.2; // Different subject area
     }
     
-    private function calculateEngagementScore(array $candidate, User $user): float
+    private function calculateEngagementScore(array $candidate, ?User $user): float
     {
         // Use existing engagement data from RecommendationService patterns
         try {
@@ -185,14 +185,14 @@ class RelatedLessonsService
         }
     }
     
-    private function calculateLearningPatternScore(array $currentLesson, array $candidate, User $user): float
+    private function calculateLearningPatternScore(array $currentLesson, array $candidate, ?User $user): float
     {
         // Simple pattern based on user's completed lessons
         // This can be enhanced with RecommendationService integration
         return 0.5; // Placeholder for Phase 1
     }
     
-    private function getCandidateLessons(array $currentLesson, User $user, array $filters = []): array
+    private function getCandidateLessons(array $currentLesson, ?User $user, array $filters = []): array
     {
         // Get lessons from same level group
         $levelGroup = $this->getLevelGroupForLevel($currentLesson['level']);
@@ -350,7 +350,7 @@ class RelatedLessonsService
         return config('cache.default') === 'redis' ? 3600 : 1800; // Longer for Redis
     }
     
-    private function getScoringBreakdown(array $currentLesson, array $candidate, User $user): array
+    private function getScoringBreakdown(array $currentLesson, array $candidate, ?User $user): array
     {
         return [
             'subject_similarity' => $this->calculateSubjectSimilarity($currentLesson['subject'], $candidate['subject']) * 0.40,
@@ -361,7 +361,7 @@ class RelatedLessonsService
         ];
     }
     
-    private function getUniversityLessons(array $currentLesson, User $user): array
+    private function getUniversityLessons(array $currentLesson, ?User $user): array
     {
         // For Phase 1, return empty array - will implement in Phase 2
         return [];

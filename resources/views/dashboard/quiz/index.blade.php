@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 @php
-    $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()->current_level_group ?? 'primary-lower');
+    $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()?->current_level_group ?? 'primary-lower');
     $isPrimaryLevel = str_contains(strtolower($currentLevelGroup), 'primary') || str_contains(strtolower($currentLevelGroup), 'grade');
     $mainContentTopOffset = $isPrimaryLevel ? '205px' : '255px';
 @endphp
@@ -36,6 +36,21 @@
         <main class="main-content">
             @include('dashboard.quiz.partials.filter-bar')
             @include('dashboard.quiz.partials.hero-section')
+
+            @guest
+            <div style="margin: 1rem 1.5rem 0; padding: 0.9rem 1.25rem; background: linear-gradient(135deg, rgba(38, 119, 184, 0.08), rgba(16, 185, 129, 0.08)); border: 1px solid rgba(38, 119, 184, 0.25); border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+                <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.9rem; color: var(--gray-700, #374151);">
+                    <i class="fas fa-info-circle" style="color: #2677B8; font-size: 1.1rem; flex-shrink: 0;"></i>
+                    <span>
+                        <strong>Guest Practice Mode:</strong> You can freely take any quiz and see your score immediately. Your progress and scores will not be recorded unless you sign in.
+                    </span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <a href="{{ route('signup') }}" style="background: #2677B8; color: #ffffff; padding: 0.45rem 0.9rem; border-radius: 8px; font-size: 0.825rem; font-weight: 600; text-decoration: none; white-space: nowrap;">Create Free Account</a>
+                    <a href="{{ route('login') }}" style="border: 1px solid rgba(38, 119, 184, 0.4); color: #2677B8; padding: 0.45rem 0.9rem; border-radius: 8px; font-size: 0.825rem; font-weight: 600; text-decoration: none; white-space: nowrap;">Log In</a>
+                </div>
+            </div>
+            @endguest
             
             <!-- Content Section with Quiz Grid -->
             <div class="content-section">

@@ -44,7 +44,7 @@
         </div>
 
         <div class="guest-tracking-actions">
-            <a href="{{ route('register') }}" class="guest-tracking-btn-primary">
+            <a href="{{ route('signup') }}" class="guest-tracking-btn-primary">
                 Create Free Account
             </a>
             <a href="{{ route('login') }}" class="guest-tracking-btn-secondary">

@@ -39,6 +39,36 @@ class QuizController extends Controller
     }
 
     /**
+     * Get a unique cache identifier for the current quiz participant (authenticated user or guest session).
+     */
+    private function getQuizActorKey(): string
+    {
+        if (Auth::id()) {
+            return (string) Auth::id();
+        }
+
+        $guestId = session('guest_quiz_actor_id');
+        if (!$guestId) {
+            $guestId = Str::uuid()->toString();
+            session(['guest_quiz_actor_id' => $guestId]);
+        }
+
+        return 'guest_' . $guestId;
+    }
+
+    /**
+     * Get a deterministic positive integer seed key for question shuffling.
+     */
+    private function getQuizShuffleSeedKey(): int
+    {
+        if (Auth::id()) {
+            return (int) Auth::id();
+        }
+
+        return abs(crc32($this->getQuizActorKey())) ?: 1;
+    }
+
+    /**
      * Show quiz listing page
      */
     public function index(Request $request)
@@ -48,7 +78,15 @@ class QuizController extends Controller
         $levelGroups = LevelGroup::with('levels')->orderBy('display_order')->get();
 
         $context = $request->query('context', 'all');
-        $selectedLevelGroup = $request->query('level_group', session('selected_level_group', 'grade-1-3'));
+        $selectedLevelGroup = $request->query('level_group', $user?->current_level_group ?? session('selected_level_group'));
+        if (!$selectedLevelGroup && $request->filled('grade')) {
+            $matchingLevel = \App\Models\Level::where('title', $request->query('grade'))->first();
+            if ($matchingLevel && $matchingLevel->levelGroup) {
+                $selectedLevelGroup = $matchingLevel->levelGroup->slug;
+                session(['selected_level_group' => $selectedLevelGroup]);
+            }
+        }
+        $selectedLevelGroup = $selectedLevelGroup ?: 'grade-1-3';
         $userId = Auth::id();
 
         // Determine subscription access outside cache
@@ -156,20 +194,20 @@ class QuizController extends Controller
             });
         }
 
-        // Personalize with user-specific data (cached per user)
+        // Personalize with user-specific data (cached per user, or generic structure for guests)
         $quizzes = $baseQuizzes->map(function ($quiz) use ($userId) {
-            // Cache user-specific data for this quiz
-            $userCacheKey = "quiz_user_data_v2.{$userId}.{$quiz->id}";
+            $userCacheKey = $userId ? "quiz_user_data_v2.{$userId}.{$quiz->id}" : "quiz_guest_data_v2.{$quiz->id}";
             $userCacheDuration = 60; // 1 minute for user data
 
             return Cache::remember($userCacheKey, $userCacheDuration, function () use ($quiz, $userId) {
-                // Get user's attempts for this quiz
-                $userAttempts = $quiz->attempts()->where('user_id', $userId)
-                    ->orderByDesc('completed_at')
-                    ->get(['score_percentage', 'total_questions', 'correct_answers']);
+                // Only query attempts/ratings when authenticated
+                $userAttempts = $userId
+                    ? $quiz->attempts()->where('user_id', $userId)
+                        ->orderByDesc('completed_at')
+                        ->get(['score_percentage', 'total_questions', 'correct_answers'])
+                    : collect();
 
-                // Get user's rating for this quiz
-                $userRating = $quiz->getUserRating($userId);
+                $userRating = $userId ? $quiz->getUserRating($userId) : null;
 
                 // Parse quiz data for questions count
                 $quizData = json_decode($quiz->quiz_data, true);
@@ -293,6 +331,7 @@ class QuizController extends Controller
     public function take($quizId)
     {
         $userId = Auth::id();
+        $actorKey = $this->getQuizActorKey();
         // Get quiz data and questions
         $quiz = $this->getQuizById($quizId);
 
@@ -302,14 +341,14 @@ class QuizController extends Controller
 
         // --- ANTI-CHEAT: SESSION LOCK ---
         // Prevent concurrent access from multiple devices
-        $sessionLockKey = "quiz_session_lock_{$userId}_{$quizId}";
+        $sessionLockKey = "quiz_session_lock_{$actorKey}_{$quizId}";
         $existingSessionId = Cache::get($sessionLockKey);
-        $currentSessionId = session()->getId();
+        $currentSessionToken = Auth::check() ? session()->getId() : $actorKey;
 
-        if ($existingSessionId && $existingSessionId !== $currentSessionId) {
+        if ($existingSessionId && $existingSessionId !== $currentSessionToken) {
             // Check if existing session is still alive (heartbeat check is safer)
             // For now, we allow taking over if the last heartbeat is old (> 1 min)
-            $heartbeatKey = "quiz_heartbeat_{$userId}_{$quizId}";
+            $heartbeatKey = "quiz_heartbeat_{$actorKey}_{$quizId}";
             $lastHeartbeat = Cache::get($heartbeatKey);
 
             if ($lastHeartbeat && (now()->timestamp - $lastHeartbeat) < 60) {
@@ -317,13 +356,14 @@ class QuizController extends Controller
             }
         }
 
-        // Bind this session to the attempt
-        Cache::put($sessionLockKey, $currentSessionId, 3600);
+        // Bind this session to the attempt and initialize heartbeat
+        Cache::put($sessionLockKey, $currentSessionToken, 3600);
+        Cache::put("quiz_heartbeat_{$actorKey}_{$quizId}", now()->timestamp, 3600);
         // --- END SESSION LOCK ---
 
         // --- ANTI-CHEAT: SEEDED SHUFFLING ---
         if ($quiz['shuffle_questions'] ?? true) {
-            $quiz = $this->applySeededShuffle($quiz, $userId);
+            $quiz = $this->applySeededShuffle($quiz, $this->getQuizShuffleSeedKey());
         }
         // --- END SHUFFLING ---
 
@@ -334,7 +374,7 @@ class QuizController extends Controller
         $seconds = (is_array($quiz) && isset($quiz['time_limit_minutes']) ? $quiz['time_limit_minutes'] : 3) * 60;
 
         // Check if user has already taken this quiz
-        $hasAttempted = $this->checkUserAttempt($quizId, Auth::id());
+        $hasAttempted = $userId ? $this->checkUserAttempt($quizId, $userId) : false;
 
         return view('dashboard.quiz.take', compact('quiz', 'seconds', 'hasAttempted'));
     }
@@ -363,11 +403,11 @@ class QuizController extends Controller
         }
 
         $seconds = (is_array($quiz) && isset($quiz['time_limit_minutes']) ? $quiz['time_limit_minutes'] : 3) * 60;
-        $hasAttempted = $this->checkUserAttempt($quizId, Auth::id());
+        $hasAttempted = Auth::id() ? $this->checkUserAttempt($quizId, Auth::id()) : false;
 
         // Initialize anti-cheat heartbeat on essay quiz load
-        $userId = Auth::id();
-        Cache::put("quiz_heartbeat_{$userId}_{$quizId}", now()->timestamp, 3600);
+        $actorKey = $this->getQuizActorKey();
+        Cache::put("quiz_heartbeat_{$actorKey}_{$quizId}", now()->timestamp, 3600);
 
         return view('dashboard.quiz.essay', compact('quiz', 'seconds', 'hasAttempted'));
     }
@@ -405,9 +445,9 @@ class QuizController extends Controller
         $failedDueToViolation = $isViolation;
 
         // Anti-cheat heartbeat & points verification
-        $userId = Auth::id();
-        $heartbeatKey = "quiz_heartbeat_{$userId}_{$quizId}";
-        $pointsKey = "quiz_points_{$userId}_{$quizId}";
+        $actorKey = $this->getQuizActorKey();
+        $heartbeatKey = "quiz_heartbeat_{$actorKey}_{$quizId}";
+        $pointsKey = "quiz_points_{$actorKey}_{$quizId}";
 
         $lastHeartbeat = Cache::get($heartbeatKey);
         $currentPoints = Cache::get($pointsKey, 0);
@@ -435,6 +475,30 @@ class QuizController extends Controller
             return ($q['type'] ?? '') === 'essay';
         })->values()->all();
         $totalQuestions = count($questions);
+
+        // Guests in Free Access Mode: evaluate in session without saving to DB or invoking AI grading
+        if (!Auth::check()) {
+            session()->put("guest_quiz_result_{$quizId}", [
+                'quiz_id' => $quizId,
+                'is_essay' => true,
+                'answers' => $answers,
+                'questions' => $questions,
+                'time_taken' => $timeSpent,
+                'score' => 0,
+                'total' => $totalQuestions,
+                'percentage' => 0,
+                'failed_due_to_violation' => $failedDueToViolation,
+                'status' => $failedDueToViolation ? 'failed' : 'pending',
+            ]);
+
+            return redirect()->route('quiz.results', [
+                'quiz' => UrlObfuscator::encode($quizId),
+                'score' => 0,
+                'total' => $totalQuestions,
+                'percentage' => 0,
+                'failed_due_to_violation' => $failedDueToViolation,
+            ])->with('info', 'Guest essay submitted for self-review. Sign up for a free account to save attempts and receive AI/instructor grading.');
+        }
 
         // Record the attempt for review visibility
         $attempt = QuizAttempt::create([
@@ -574,18 +638,21 @@ class QuizController extends Controller
 
         $points = $request->input('points', 1);
         $userId = Auth::id();
+        $actorKey = $this->getQuizActorKey();
 
-        // Store violation record
-        QuizViolation::recordViolation(
-            $userId,
-            $quizId,
-            $request->input('type'),
-            $request->input('details'),
-            $points
-        );
+        // Store violation record for authenticated users only
+        if ($userId) {
+            QuizViolation::recordViolation(
+                $userId,
+                $quizId,
+                $request->input('type'),
+                $request->input('details'),
+                $points
+            );
+        }
 
         // Update total points in cache for this attempt
-        $cacheKey = "quiz_points_{$userId}_{$quizId}";
+        $cacheKey = "quiz_points_{$actorKey}_{$quizId}";
         $currentPoints = Cache::get($cacheKey, 0);
         $newPoints = $currentPoints + $points;
         Cache::put($cacheKey, $newPoints, 3600); // 1 hour
@@ -637,11 +704,12 @@ class QuizController extends Controller
      */
     public function heartbeat(Request $request, $quizId)
     {
-        $userId = Auth::id();
+        $actorKey = $this->getQuizActorKey();
+        $currentSessionToken = Auth::check() ? session()->getId() : $actorKey;
 
         // Session Lock Check
-        $sessionLockKey = "quiz_session_lock_{$userId}_{$quizId}";
-        if (Cache::has($sessionLockKey) && Cache::get($sessionLockKey) !== session()->getId()) {
+        $sessionLockKey = "quiz_session_lock_{$actorKey}_{$quizId}";
+        if (Cache::has($sessionLockKey) && Cache::get($sessionLockKey) !== $currentSessionToken) {
             return response()->json([
                 'status' => 'error',
                 'error' => 'session_conflict',
@@ -649,11 +717,11 @@ class QuizController extends Controller
             ], 403);
         }
 
-        $cacheKey = "quiz_heartbeat_{$userId}_{$quizId}";
+        $cacheKey = "quiz_heartbeat_{$actorKey}_{$quizId}";
         Cache::put($cacheKey, now()->timestamp, 3600);
 
         // Also return current points to sync frontend if needed
-        $pointsKey = "quiz_points_{$userId}_{$quizId}";
+        $pointsKey = "quiz_points_{$actorKey}_{$quizId}";
         $currentPoints = Cache::get($pointsKey, 0);
 
         return response()->json([
@@ -669,16 +737,20 @@ class QuizController extends Controller
     public function submit(Request $request, $quizId)
     {
         $userId = Auth::id();
+        $actorKey = $this->getQuizActorKey();
+        $currentSessionToken = Auth::check() ? session()->getId() : $actorKey;
 
         // Session Lock Check
-        $sessionLockKey = "quiz_session_lock_{$userId}_{$quizId}";
-        if (Cache::has($sessionLockKey) && Cache::get($sessionLockKey) !== session()->getId()) {
-            QuizViolation::recordViolation(
-                $userId,
-                $quizId,
-                'session_hijack',
-                'Submission attempt from unauthorized session/device.'
-            );
+        $sessionLockKey = "quiz_session_lock_{$actorKey}_{$quizId}";
+        if (Cache::has($sessionLockKey) && Cache::get($sessionLockKey) !== $currentSessionToken) {
+            if ($userId) {
+                QuizViolation::recordViolation(
+                    $userId,
+                    $quizId,
+                    'session_hijack',
+                    'Submission attempt from unauthorized session/device.'
+                );
+            }
             return response()->json([
                 'status' => 'error',
                 'error' => 'session_conflict'
@@ -718,13 +790,15 @@ class QuizController extends Controller
                 'ip' => $request->ip()
             ]);
 
-            QuizViolation::recordViolation(
-                Auth::id(),
-                $quizId,
-                'bot_detected',
-                'Automated tool/scraper detected via hidden honeypot trap.',
-                10 // Instant lockout
-            );
+            if (Auth::check()) {
+                QuizViolation::recordViolation(
+                    Auth::id(),
+                    $quizId,
+                    'bot_detected',
+                    'Automated tool/scraper detected via hidden honeypot trap.',
+                    10 // Instant lockout
+                );
+            }
 
             $request->merge(['failed_due_to_violation' => true]);
         }
@@ -764,8 +838,9 @@ class QuizController extends Controller
 
         // Anti-cheat heartbeat & points verification
         $userId = Auth::id();
-        $heartbeatKey = "quiz_heartbeat_{$userId}_{$quizId}";
-        $pointsKey = "quiz_points_{$userId}_{$quizId}";
+        $actorKey = $this->getQuizActorKey();
+        $heartbeatKey = "quiz_heartbeat_{$actorKey}_{$quizId}";
+        $pointsKey = "quiz_points_{$actorKey}_{$quizId}";
 
         $lastHeartbeat = Cache::get($heartbeatKey);
         $currentPoints = Cache::get($pointsKey, 0);
@@ -780,12 +855,14 @@ class QuizController extends Controller
             ]);
             $failedDueToViolation = true;
 
-            QuizViolation::recordViolation(
-                $userId,
-                $quizId,
-                'heartbeat_failure',
-                'Quiz submitted without active heartbeat pings (potential script bypass).'
-            );
+            if ($userId) {
+                QuizViolation::recordViolation(
+                    $userId,
+                    $quizId,
+                    'heartbeat_failure',
+                    'Quiz submitted without active heartbeat pings (potential script bypass).'
+                );
+            }
         }
 
         // Final points check
@@ -937,51 +1014,70 @@ class QuizController extends Controller
         $failedDueToViolation = $request->input('failed_due_to_violation', session('failed_due_to_violation', false));
 
         $quiz = $this->getQuizById($quizId);
+        if (!$quiz) {
+            return redirect()->route('quiz.index')->with('error', 'Quiz not found.');
+        }
         $quiz['encoded_id'] = UrlObfuscator::encode($quizId);
         $duration = is_array($quiz) && isset($quiz['duration']) ? $quiz['duration'] : '3 min';
 
-        // Get user's data for rank and streak
+        // Get user's data for rank and streak (authenticated users only)
         $userId = Auth::id();
-        $userTotalQuizzesPassed = UserProgress::where('user_id', $userId)
-            ->sum('completed_quizzes');
-        $rank = $this->calculateUserRank($userId, $userTotalQuizzesPassed);
-        $streak = UserProgress::where('user_id', $userId)->max('current_streak_days') ?? 0;
-
-        // Check if user has already rated this quiz
-        $hasRated = QuizRating::where('quiz_id', $quizId)
-            ->where('user_id', $userId)
-            ->exists();
+        if ($userId) {
+            $userTotalQuizzesPassed = UserProgress::where('user_id', $userId)
+                ->sum('completed_quizzes');
+            $rank = $this->calculateUserRank($userId, $userTotalQuizzesPassed);
+            $streak = UserProgress::where('user_id', $userId)->max('current_streak_days') ?? 0;
+            $hasRated = QuizRating::where('quiz_id', $quizId)
+                ->where('user_id', $userId)
+                ->exists();
+        } else {
+            $rank = null;
+            $streak = 0;
+            $hasRated = false;
+        }
 
         // Build questions array with user answers for review - safe array access
         $questions = [];
         $timeTaken = 0;
         $grading = [];
         $analysis = [];
+        $lastAttempt = null;
         if (is_array($quiz) && isset($quiz['questions']) && is_array($quiz['questions'])) {
-            // Get the specific attempt if requested, otherwise user's last attempt for this quiz
-            $attemptId = $request->input('attempt');
-            $attemptQuery = QuizAttempt::where('user_id', Auth::id())->where('quiz_id', $quizId);
-            $lastAttempt = $attemptId ? ((clone $attemptQuery)->where('id', $attemptId)->first() ?? $attemptQuery->orderBy('completed_at', 'desc')->first()) : $attemptQuery->orderBy('completed_at', 'desc')->first();
+            $guestSessionResult = !$userId ? session("guest_quiz_result_{$quizId}") : null;
 
-            if ($lastAttempt && $lastAttempt->grading_details) {
-                $grading = $lastAttempt->grading_details;
-                $analysis = $grading['ai_analysis'] ?? [];
+            if ($userId) {
+                // Get the specific attempt if requested, otherwise user's last attempt for this quiz
+                $attemptId = $request->input('attempt');
+                $attemptQuery = QuizAttempt::where('user_id', $userId)->where('quiz_id', $quizId);
+                $lastAttempt = $attemptId ? ((clone $attemptQuery)->where('id', $attemptId)->first() ?? $attemptQuery->orderBy('completed_at', 'desc')->first()) : $attemptQuery->orderBy('completed_at', 'desc')->first();
+
+                if ($lastAttempt && $lastAttempt->grading_details) {
+                    $grading = $lastAttempt->grading_details;
+                    $analysis = $grading['ai_analysis'] ?? [];
+                }
+
+                // Get questions from attempt if available, otherwise from quiz
+                $attemptQuestions = $lastAttempt ? $lastAttempt->getParsedQuestions() : null;
+                $userAnswers = $lastAttempt ? $lastAttempt->getParsedAnswers() : [];
+                $timeTaken = $lastAttempt ? $lastAttempt->time_taken_seconds : 0;
+            } elseif ($guestSessionResult) {
+                $attemptQuestions = $guestSessionResult['questions'] ?? null;
+                $userAnswers = $guestSessionResult['answers'] ?? [];
+                $timeTaken = $guestSessionResult['time_taken'] ?? 0;
+            } else {
+                $attemptQuestions = null;
+                $userAnswers = [];
+                $timeTaken = 0;
             }
-
-            // Get questions from attempt if available, otherwise from quiz
-            $attemptQuestions = $lastAttempt ? $lastAttempt->getParsedQuestions() : null;
 
             if (empty($attemptQuestions)) {
                 // Apply identical seeded shuffle to ensure review matches the user's view
                 if ($quiz['shuffle_questions'] ?? true) {
-                    $userIdForShuffle = $lastAttempt ? $lastAttempt->user_id : Auth::id();
+                    $userIdForShuffle = $lastAttempt ? $lastAttempt->user_id : $this->getQuizShuffleSeedKey();
                     $quiz = $this->applySeededShuffle($quiz, $userIdForShuffle);
                 }
                 $attemptQuestions = $quiz['questions'];
             }
-
-            $userAnswers = $lastAttempt ? $lastAttempt->getParsedAnswers() : [];
-            $timeTaken = $lastAttempt ? $lastAttempt->time_taken_seconds : 0;
 
             foreach ($attemptQuestions as $index => $question) {
                 if (!is_array($question)) {
@@ -1404,7 +1500,7 @@ class QuizController extends Controller
 
         // Apply identical seeded shuffle to ensure marking matches the user's view
         if ($quiz['shuffle_questions'] ?? true) {
-            $quiz = $this->applySeededShuffle($quiz, $userId ?: Auth::id());
+            $quiz = $this->applySeededShuffle($quiz, $userId ?: $this->getQuizShuffleSeedKey());
         }
 
         $questions = $quiz['questions'];
@@ -1459,6 +1555,27 @@ class QuizController extends Controller
 
         // Use provided userId or get from Auth
         $currentUserId = $userId ?: Auth::id();
+
+        // Guests in Free Access Mode: store result in session without recording DB attempt
+        if (!$currentUserId) {
+            session()->put("guest_quiz_result_{$quizId}", [
+                'quiz_id' => $quizId,
+                'answers' => $answers,
+                'questions' => $questions,
+                'time_taken' => $timeSpent,
+                'score' => $correctAnswers,
+                'total' => $totalQuestions,
+                'percentage' => $percentage,
+                'failed_due_to_violation' => $failedDueToViolation,
+                'status' => $failedDueToViolation ? 'failed' : 'completed',
+            ]);
+
+            return [
+                'score' => $correctAnswers,
+                'total' => $totalQuestions,
+                'percentage' => $percentage
+            ];
+        }
 
         // Log pre-save validation data
         Log::info('Quiz attempt save validation', [

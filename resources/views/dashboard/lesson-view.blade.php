@@ -5065,11 +5065,15 @@
                 </div>
                 <div class="teaser-snippet is-empty" id="teaserSnippet">
                     <div class="teaser-avatar">
-                        @if(auth()->user()->avatar_url && !str_contains(auth()->user()->avatar_url, 'ui-avatars.com'))
-                        <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
+                        @auth
+                            @if(auth()->user()->avatar_url && !str_contains(auth()->user()->avatar_url, 'ui-avatars.com'))
+                            <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
+                            @else
+                            {{ auth()->user()->initials }}
+                            @endif
                         @else
-                        {{ auth()->user()->initials }}
-                        @endif
+                            <i class="fas fa-user text-gray-400"></i>
+                        @endauth
                     </div>
                     <div class="teaser-mock-input">Add a comment...</div>
                 </div>
@@ -7175,9 +7179,9 @@
             `;
         } else {
             snippetEl.className = 'teaser-snippet is-empty';
-            const userAvatar = @json(auth()->user()->avatar_url ?? '');
-            const userName = @json(auth()->user()->name ?? 'User');
-            const initials = @json(auth()->user()->initials ?? 'U');
+            const userAvatar = @json(auth()->user()?->avatar_url ?? '');
+            const userName = @json(auth()->user()?->name ?? 'Guest');
+            const initials = @json(auth()->user()?->initials ?? 'G');
             const avatarHtml = (userAvatar && !userAvatar.includes('ui-avatars.com'))
                 ? `<img src="${userAvatar}" alt="${escapeHtml(userName)}">`
                 : `<span>${escapeHtml(initials)}</span>`;
@@ -8046,6 +8050,7 @@
 
         console.log('Save lesson functionality initialized for lesson:', lessonId);
 
+        @auth
         // Check saved status on page load
         fetch(`/dashboard/lesson/${lessonId}/check-saved`, {
             method: 'GET',
@@ -8060,6 +8065,7 @@
                 updateSaveButton(saveButton, data.saved);
             })
             .catch(error => console.error('Error checking save status:', error));
+        @endauth
 
         // Add click event listener
         saveButton.addEventListener('click', function (e) {
@@ -8189,6 +8195,13 @@
             const lessonId = saveBtn.dataset.lessonId;
             if (!lessonId) return;
 
+            @guest
+            if (window.openGuestTrackingModal) {
+                window.openGuestTrackingModal('Sign up for a free account to bookmark and organize your favorite lessons.');
+            }
+            return;
+            @endguest
+
             const isSaved = saveBtn.dataset.saved === 'true';
             const originalHTML = saveBtn.innerHTML;
 
@@ -8253,6 +8266,7 @@
             }
         });
 
+        @auth
         // On load, fetch status of all visible save buttons attached to related videos
         document.querySelectorAll('.action-icon-btn.save-btn').forEach(btn => {
             const id = btn.dataset.lessonId;
@@ -8267,6 +8281,7 @@
                 }
             }).catch(e => console.error(e));
         });
+        @endauth
     }
 
     // Enhanced search functionality
@@ -9300,6 +9315,10 @@
         }
 
         async reportProgress(forceComplete = false) {
+            @guest
+            return; // Progress is only persisted for authenticated users
+            @endguest
+
             if (this.watchTime < 1 && !forceComplete) {
                 return; // Don't report if less than 1 second watched
             }

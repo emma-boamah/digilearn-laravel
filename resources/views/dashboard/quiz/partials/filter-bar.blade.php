@@ -9,9 +9,10 @@
             @foreach($canonicalGrades as $grade)
             @php
             $isUnlocked = in_array($grade, $unlockedGrades ?? []);
-            $userLevel = \App\Models\Level::where('slug', auth()->user()->grade)
-            ->orWhere('title', auth()->user()->grade)
-            ->first();
+            $userGradeValue = auth()->user()?->grade ?? session('selected_grade');
+            $userLevel = $userGradeValue
+                ? \App\Models\Level::where('slug', $userGradeValue)->orWhere('title', $userGradeValue)->first()
+                : null;
 
             // Active tab is either the specifically selected grade OR the user's current grade (if none selected)
             $isActive = false;
@@ -85,7 +86,7 @@
 <div class="subjects-filter-container">
     <!-- Row 1: Context Filter -->
     @php
-        $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()->current_level_group ?? 'primary-lower');
+        $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()?->current_level_group ?? 'primary-lower');
         $isPrimaryLevel = str_contains(strtolower($currentLevelGroup), 'primary') || str_contains(strtolower($currentLevelGroup), 'grade');
     @endphp
     @if(!$isPrimaryLevel)

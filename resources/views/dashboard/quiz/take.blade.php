@@ -973,6 +973,13 @@
         </div>
     </div>
 
+    @guest
+    <div style="background: #eff6ff; border-bottom: 1px solid #bfdbfe; color: #1e40af; padding: 0.5rem 1.25rem; font-size: 0.825rem; text-align: center; font-weight: 500;">
+        <i class="fas fa-info-circle" style="margin-right: 0.35rem;"></i>
+        <strong>Guest Mode:</strong> Your score and answer breakdown will be shown at the end, but progress will not be saved without an account.
+    </div>
+    @endguest
+
     <!-- Main Layout -->
     <div class="main-layout">
         <!-- Left Column -->
