@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Booking;
 use App\Models\User;
 use App\Models\TutorSubject;
+use App\Services\ClassroomService;
 use App\Services\TutorRateService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -13,10 +14,12 @@ use Illuminate\Support\Facades\DB;
 class BookingController extends Controller
 {
     protected TutorRateService $rateService;
+    protected ClassroomService $classroomService;
 
-    public function __construct(TutorRateService $rateService)
+    public function __construct(TutorRateService $rateService, ClassroomService $classroomService)
     {
         $this->rateService = $rateService;
+        $this->classroomService = $classroomService;
     }
 
     /**
@@ -89,13 +92,15 @@ class BookingController extends Controller
             $tutor = User::with('tutorProfile')->find($tutorId);
             $status = $startDateTime ? 'scheduled' : 'pending_scheduling';
 
-            // Generate virtual classroom room link or fallback to tutor's scheduling link
-            $roomId = 'room-' . \Illuminate\Support\Str::random(10);
-            $meetingLink = route('dashboard.classroom.show', ['roomId' => $roomId]);
+            $useExternalScheduler = !$startDateTime
+                && $tutor?->tutorProfile
+                && $tutor->tutorProfile->scheduling_preference === 'external'
+                && !empty($tutor->tutorProfile->scheduling_link);
 
-            if (!$startDateTime && $tutor->tutorProfile && $tutor->tutorProfile->scheduling_link) {
-                $meetingLink = $tutor->tutorProfile->scheduling_link;
-            }
+            $roomId = 'room-' . \Illuminate\Support\Str::random(10);
+            $meetingLink = $useExternalScheduler
+                ? $tutor->tutorProfile->scheduling_link
+                : route('dashboard.classroom.show', ['roomId' => $roomId]);
 
             $booking = Booking::create([
                 'student_id' => $student->id,
@@ -109,15 +114,24 @@ class BookingController extends Controller
                 'meeting_link' => $meetingLink,
             ]);
 
+            if (!$useExternalScheduler) {
+                $this->classroomService->provisionForBooking($booking, $roomId);
+            }
+
             DB::commit();
 
             if ($startDateTime) {
                 return redirect()->route('dashboard.main')
-                    ->with('success', 'Booking confirmed for ' . $startDateTime->format('M d, Y \a\t g:i A') . '! Credits held in escrow.');
+                    ->with('success', 'Booking confirmed for ' . $startDateTime->format('M d, Y \a\t g:i A') . '! Credits held in escrow. Your classroom room is ready under Join Your Class.');
             }
 
-            return redirect()->away($meetingLink)
-                ->with('success', 'Booking paid successfully. Please select your time slot.');
+            if ($useExternalScheduler) {
+                return redirect()->away($meetingLink)
+                    ->with('success', 'Booking paid successfully. Please select your time slot.');
+            }
+
+            return redirect()->route('dashboard.join-class')
+                ->with('success', 'Booking paid successfully! Your virtual classroom room has been created.');
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -146,6 +160,14 @@ class BookingController extends Controller
         DB::beginTransaction();
         try {
             $booking->update(['status' => 'completed']);
+
+            if ($booking->virtualClass && !$booking->virtualClass->isEnded()) {
+                $booking->virtualClass->update([
+                    'status' => 'ended',
+                    'is_active' => false,
+                    'ended_at' => now(),
+                ]);
+            }
 
             // Release escrow to tutor
             $tutorAmount = $booking->credits_paid - $booking->commission_amount;

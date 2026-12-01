@@ -118,6 +118,19 @@ return [
         'model' => env('GEMINI_MODEL', 'gemini-1.5-flash'),
     ],
 
+    'webrtc' => [
+        'stun_urls' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', env(
+                'WEBRTC_STUN_URLS',
+                'stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302,stun:stun2.l.google.com:19302'
+            ))
+        ))),
+        'turn_url' => env('WEBRTC_TURN_URL'),
+        'turn_username' => env('WEBRTC_TURN_USERNAME'),
+        'turn_credential' => env('WEBRTC_TURN_CREDENTIAL'),
+    ],
+
     'openai' => [
         'key' => env('OPENAI_API_KEY'),
     ],

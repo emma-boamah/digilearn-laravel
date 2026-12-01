@@ -55,6 +55,37 @@ class Booking extends Model
         return $this->belongsTo(User::class, 'cancelled_by');
     }
 
+    public function virtualClass()
+    {
+        return $this->hasOne(VirtualClass::class, 'booking_id');
+    }
+
+    /**
+     * Extract the classroom room ID when meeting_link points to DigiLearn's built-in classroom.
+     */
+    public function getClassroomRoomIdAttribute(): ?string
+    {
+        if ($this->relationLoaded('virtualClass') && $this->virtualClass) {
+            return $this->virtualClass->room_id;
+        }
+
+        if (!$this->meeting_link) {
+            return null;
+        }
+
+        $path = parse_url($this->meeting_link, PHP_URL_PATH) ?: '';
+        if (preg_match('#/dashboard/classroom/([A-Za-z0-9_-]+)$#', $path, $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
+    public function isInternalClassroom(): bool
+    {
+        return $this->classroom_room_id !== null;
+    }
+
     public function scopePending($query)
     {
         return $query->where('status', 'pending_scheduling');

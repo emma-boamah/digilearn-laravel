@@ -13,26 +13,43 @@ export function virtualClassroom(config = {}) {
         isTutor: !!config.isTutor,
         topic: config.topic || 'Interactive Session',
         gradeLevel: config.gradeLevel || 'General',
+        isLocked: !!config.isLocked,
+        isEnded: !!config.isEnded,
+        leaveRedirectUrl: config.leaveRedirectUrl || '/dashboard',
+        iceServers: Array.isArray(config.iceServers) ? config.iceServers : [],
+        whiteboardState: config.whiteboardState || null,
+        startedAt: config.startedAt || null,
 
-        // Classroom state
-        activeStage: 'whiteboard', // 'whiteboard', 'video-grid', 'screen-share', 'presentation'
+        // Classroom stage & drawer state
+        activeStage: 'whiteboard', // 'whiteboard', 'video-grid', 'screen-share'
         isSidebarOpen: true,
         activeSidebarTab: 'chat', // 'chat', 'participants', 'materials', 'math'
+        connectionStatus: 'connecting', // 'connecting', 'connected', 'offline'
+        mediaNotice: '',
+        sessionElapsed: '00:00',
+        timerHandle: null,
 
         // Media state
         isAudioMuted: false,
         isVideoMuted: false,
         isScreenSharing: false,
+        remotePresenterId: null,
         isHandRaised: false,
+        mutedAudioUsers: {},
+        mutedVideoUsers: {},
 
-        // Whiteboard Tool state
+        // Whiteboard state
         activeWhiteboardTool: 'pen',
         whiteboardColor: '#2677B8',
         whiteboardWidth: 3,
+        pdfCurrentPage: 1,
+        pdfTotalPages: 1,
+        hasPdfLoaded: false,
 
-        // Participants & Chat state
+        // Participants, streams & chat
         participants: [],
-        messages: [],
+        remoteStreams: {}, // keyed by userId
+        messages: Array.isArray(config.initialMessages) ? config.initialMessages : [],
         newMessage: '',
         raisedHands: [],
 
@@ -41,31 +58,61 @@ export function virtualClassroom(config = {}) {
         mathPreviewHtml: '',
 
         // Materials state
-        uploadedMaterials: [],
+        uploadedMaterials: Array.isArray(config.initialMaterials) ? config.initialMaterials : [],
         isUploadingMaterial: false,
 
         // Engine instances
         whiteboard: null,
         mediaEngine: null,
+        joinedChannel: null,
+
+        get remoteParticipants() {
+            const seen = new Set();
+            return this.participants.filter((p) => {
+                if (Number(p.id) === Number(this.currentUser.id) || seen.has(p.id)) {
+                    return false;
+                }
+                seen.add(p.id);
+                return true;
+            });
+        },
 
         async init() {
-            console.log('Initializing DigiLearn Virtual Classroom for room:', this.roomId);
+            this.startSessionTimer();
+            this.updateMathPreview();
+            this.scrollChatToBottom();
 
-            // 1. Initialize Interactive Whiteboard
+            if (this.isEnded) {
+                this.connectionStatus = 'offline';
+                return;
+            }
+
             this.initWhiteboard();
-
-            // 2. Initialize WebRTC Media Engine
             await this.initMedia();
-
-            // 3. Connect Laravel Echo Presence Channel
             this.initEcho();
 
-            // 4. Initial Math Preview
-            this.updateMathPreview();
+            window.addEventListener('beforeunload', () => {
+                this.notifyLeaveBeacon();
+            });
+        },
+
+        startSessionTimer() {
+            const startMs = this.startedAt ? Date.parse(this.startedAt) : Date.now();
+            const updateTimer = () => {
+                const elapsedSec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+                const hrs = Math.floor(elapsedSec / 3600);
+                const mins = Math.floor((elapsedSec % 3600) / 60);
+                const secs = elapsedSec % 60;
+                const pad = (n) => String(n).padStart(2, '0');
+                this.sessionElapsed = hrs > 0
+                    ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+                    : `${pad(mins)}:${pad(secs)}`;
+            };
+            updateTimer();
+            this.timerHandle = setInterval(updateTimer, 1000);
         },
 
         initWhiteboard() {
-            // Check if fabric is available globally or via module
             if (typeof fabric === 'undefined' && window.fabric) {
                 window.fabric = fabric;
             }
@@ -75,7 +122,13 @@ export function virtualClassroom(config = {}) {
                 userId: this.currentUser.id,
                 userName: this.currentUser.name,
                 isTutor: this.isTutor,
-                onSync: (action, data) => this.broadcastWhiteboardAction(action, data),
+                initialState: this.whiteboardState,
+                onSync: (action, data, snapshot) => this.broadcastWhiteboardAction(action, data, snapshot),
+                onPageChange: (page, total, hasPdf) => {
+                    this.pdfCurrentPage = page;
+                    this.pdfTotalPages = total;
+                    this.hasPdfLoaded = hasPdf;
+                },
             });
         },
 
@@ -84,51 +137,93 @@ export function virtualClassroom(config = {}) {
                 roomId: this.roomId,
                 userId: this.currentUser.id,
                 userName: this.currentUser.name,
+                iceServers: this.iceServers,
                 onStreamAdded: (remoteUserId, stream) => this.handleRemoteStreamAdded(remoteUserId, stream),
                 onStreamRemoved: (remoteUserId) => this.handleRemoteStreamRemoved(remoteUserId),
                 onSignal: (type, payload, targetUserId) => this.sendSignal(type, payload, targetUserId),
+                onScreenShareEnded: () => {
+                    this.isScreenSharing = false;
+                    const screenVideo = document.getElementById('screen-video-feed');
+                    if (screenVideo) screenVideo.srcObject = null;
+                    if (this.activeStage === 'screen-share') {
+                        this.setStage('whiteboard');
+                    }
+                },
+                onMediaError: (err) => {
+                    this.mediaNotice = err.message || 'Could not access microphone/camera. You can still view and chat.';
+                },
             });
 
+            await this.mediaEngine.refreshIceServers();
+            await this.retryLocalMedia();
+        },
+
+        async retryLocalMedia() {
+            if (!this.mediaEngine) return;
+            this.mediaNotice = '';
             try {
                 await this.mediaEngine.startLocalMedia('local-video-preview');
+                this.isAudioMuted = this.mediaEngine.isAudioMuted;
+                this.isVideoMuted = this.mediaEngine.isVideoMuted;
             } catch (e) {
-                console.warn('Could not start local media automatically:', e);
+                this.isAudioMuted = true;
+                this.isVideoMuted = true;
             }
         },
 
         initEcho() {
             if (!window.Echo) {
+                this.connectionStatus = 'offline';
                 console.warn('Laravel Echo is not loaded on window.');
                 return;
             }
 
-            // Join Presence Channel
-            window.Echo.join(`classroom.${this.roomId}`)
+            this.connectionStatus = 'connecting';
+            this.joinedChannel = window.Echo.join(`classroom.${this.roomId}`)
                 .here((users) => {
+                    this.connectionStatus = 'connected';
                     this.participants = users;
-                    // Connect WebRTC to all existing participants
                     users.forEach((user) => {
-                        if (user.id !== this.currentUser.id) {
-                            this.mediaEngine.createPeerConnection(user.id, true);
+                        if (Number(user.id) !== Number(this.currentUser.id)) {
+                            const amInitiator = Number(this.currentUser.id) > Number(user.id);
+                            this.mediaEngine.createPeerConnection(user.id, amInitiator);
                         }
                     });
+                    this.$nextTick(() => this.attachAllRemoteStreams());
                 })
                 .joining((user) => {
-                    this.participants.push(user);
+                    if (!this.participants.some(p => Number(p.id) === Number(user.id))) {
+                        this.participants.push(user);
+                    }
                     this.addSystemMessage(`${user.name} joined the classroom.`);
-                    this.mediaEngine.createPeerConnection(user.id, false);
+                    const amInitiator = Number(this.currentUser.id) > Number(user.id);
+                    this.mediaEngine.createPeerConnection(user.id, amInitiator);
+                    this.$nextTick(() => this.attachAllRemoteStreams());
                 })
                 .leaving((user) => {
-                    this.participants = this.participants.filter((p) => p.id !== user.id);
+                    this.participants = this.participants.filter((p) => Number(p.id) !== Number(user.id));
+                    this.raisedHands = this.raisedHands.filter((u) => Number(u.id) !== Number(user.id));
                     this.addSystemMessage(`${user.name} left the classroom.`);
                     this.handleRemoteStreamRemoved(user.id);
+                    if (this.mediaEngine) {
+                        this.mediaEngine.closePeerConnection(user.id);
+                    }
+                    if (Number(this.remotePresenterId) === Number(user.id)) {
+                        this.remotePresenterId = null;
+                    }
+                })
+                .error((err) => {
+                    console.error('Presence channel error:', err);
+                    this.connectionStatus = 'offline';
                 })
                 .listen('.classroom.signal', (e) => {
                     this.handleIncomingSignal(e);
                 })
                 .listen('.classroom.message', (e) => {
-                    this.messages.push(e.message);
-                    this.scrollChatToBottom();
+                    if (!this.messages.some(m => String(m.id) === String(e.message.id))) {
+                        this.messages.push(e.message);
+                        this.scrollChatToBottom();
+                    }
                 })
                 .listen('.classroom.whiteboard', (e) => {
                     if (this.whiteboard) {
@@ -142,36 +237,37 @@ export function virtualClassroom(config = {}) {
             this.activeStage = stage;
             if (stage === 'whiteboard' && this.whiteboard) {
                 setTimeout(() => this.whiteboard.resizeCanvas(), 100);
+            } else if (stage === 'video-grid') {
+                this.$nextTick(() => {
+                    if (this.mediaEngine) {
+                        this.mediaEngine.attachLocalVideo('local-video-preview');
+                    }
+                    this.attachAllRemoteStreams();
+                });
+            } else if (stage === 'screen-share') {
+                this.$nextTick(() => this.attachPresenterScreenStream());
             }
         },
 
         // Whiteboard Tool Actions
         selectTool(tool) {
             this.activeWhiteboardTool = tool;
-            if (this.whiteboard) {
-                this.whiteboard.setTool(tool);
-            }
+            if (this.whiteboard) this.whiteboard.setTool(tool);
         },
 
         setWhiteboardColor(color) {
             this.whiteboardColor = color;
-            if (this.whiteboard) {
-                this.whiteboard.setColor(color);
-            }
+            if (this.whiteboard) this.whiteboard.setColor(color);
         },
 
         setWhiteboardWidth(width) {
             this.whiteboardWidth = width;
-            if (this.whiteboard) {
-                this.whiteboard.setWidth(width);
-            }
+            if (this.whiteboard) this.whiteboard.setWidth(width);
         },
 
         clearWhiteboard() {
             if (confirm('Are you sure you want to clear the whiteboard for all participants?')) {
-                if (this.whiteboard) {
-                    this.whiteboard.clearCanvas(true);
-                }
+                if (this.whiteboard) this.whiteboard.clearCanvas(true);
             }
         },
 
@@ -181,6 +277,14 @@ export function virtualClassroom(config = {}) {
 
         redoWhiteboard() {
             if (this.whiteboard) this.whiteboard.redo();
+        },
+
+        prevPdfPage() {
+            if (this.whiteboard) this.whiteboard.prevPdfPage();
+        },
+
+        nextPdfPage() {
+            if (this.whiteboard) this.whiteboard.nextPdfPage();
         },
 
         // Math Formula Tool
@@ -224,13 +328,10 @@ export function virtualClassroom(config = {}) {
                 });
                 const res = await response.json();
                 if (res.status === 'success') {
-                    this.uploadedMaterials.push(res);
-                    if (res.mime === 'application/pdf') {
-                        // Load into whiteboard
-                        if (this.whiteboard) {
-                            await this.whiteboard.loadPdf(res.url);
-                            this.setStage('whiteboard');
-                        }
+                    this.uploadedMaterials.push(res.material || res);
+                    if (res.mime === 'application/pdf' && this.whiteboard) {
+                        await this.whiteboard.loadPdf(res.url, true, 1);
+                        this.setStage('whiteboard');
                     }
                 }
             } catch (err) {
@@ -238,6 +339,16 @@ export function virtualClassroom(config = {}) {
                 alert('Upload failed. Please check the file size and format.');
             } finally {
                 this.isUploadingMaterial = false;
+                event.target.value = '';
+            }
+        },
+
+        async openMaterialOnBoard(mat) {
+            if (mat.mime === 'application/pdf' && this.whiteboard) {
+                await this.whiteboard.loadPdf(mat.url, true, 1);
+                this.setStage('whiteboard');
+            } else {
+                window.open(mat.url, '_blank');
             }
         },
 
@@ -257,18 +368,15 @@ export function virtualClassroom(config = {}) {
         },
 
         async toggleScreenShare() {
-            if (this.mediaEngine) {
-                this.isScreenSharing = await this.mediaEngine.toggleScreenShare('screen-video-feed');
-                if (this.isScreenSharing) {
-                    this.setStage('screen-share');
-                } else {
-                    // Clear the video element so it doesn't hold a stale frame
-                    const screenVideo = document.getElementById('screen-video-feed');
-                    if (screenVideo) {
-                        screenVideo.srcObject = null;
-                    }
-                    this.setStage('whiteboard');
-                }
+            if (!this.mediaEngine) return;
+            this.isScreenSharing = await this.mediaEngine.toggleScreenShare('screen-video-feed');
+            if (this.isScreenSharing) {
+                this.remotePresenterId = null;
+                this.setStage('screen-share');
+            } else {
+                const screenVideo = document.getElementById('screen-video-feed');
+                if (screenVideo) screenVideo.srcObject = null;
+                this.setStage('whiteboard');
             }
         },
 
@@ -284,6 +392,92 @@ export function virtualClassroom(config = {}) {
             }
         },
 
+        hasRaisedHand(userId) {
+            return this.raisedHands.some(u => Number(u.id) === Number(userId));
+        },
+
+        isUserAudioMuted(userId) {
+            return !!this.mutedAudioUsers[userId];
+        },
+
+        isUserVideoMuted(userId) {
+            return !!this.mutedVideoUsers[userId];
+        },
+
+        // Host Moderation Actions
+        muteParticipant(userId) {
+            if (!this.isTutor) return;
+            this.sendSignal('mute-request', { reason: 'host_mute' }, Number(userId));
+            this.addSystemMessage('Mute request sent to participant.');
+        },
+
+        muteAllParticipants() {
+            if (!this.isTutor) return;
+            this.sendSignal('mute-all', { reason: 'host_mute_all' });
+            this.addSystemMessage('Requested all participants to mute microphones.');
+        },
+
+        kickParticipant(user) {
+            if (!this.isTutor) return;
+            if (!confirm(`Remove ${user.name} from this classroom session?`)) return;
+            this.sendSignal('kick-user', { userId: Number(user.id) }, Number(user.id));
+            this.participants = this.participants.filter(p => Number(p.id) !== Number(user.id));
+            this.handleRemoteStreamRemoved(user.id);
+            if (this.mediaEngine) this.mediaEngine.closePeerConnection(user.id);
+        },
+
+        async toggleRoomLock() {
+            if (!this.isTutor) return;
+            try {
+                const response = await fetch(`/api/classroom/${this.roomId}/lock`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({ is_locked: !this.isLocked }),
+                });
+                const res = await response.json();
+                if (res.status === 'success') {
+                    this.isLocked = !!res.is_locked;
+                    this.addSystemMessage(this.isLocked ? 'Classroom locked by host.' : 'Classroom unlocked for entry.');
+                }
+            } catch (e) {
+                console.error('Could not toggle room lock:', e);
+            }
+        },
+
+        copyInviteLink() {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(window.location.href).then(() => {
+                    this.addSystemMessage('Classroom invite link copied to clipboard.');
+                });
+            }
+        },
+
+        async endSessionForAll() {
+            if (!this.isTutor) return;
+            if (!confirm('End this live classroom session for everyone?')) return;
+
+            try {
+                const response = await fetch(`/api/classroom/${this.roomId}/end`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                });
+                const res = await response.json();
+                this.isEnded = true;
+                if (this.mediaEngine) this.mediaEngine.cleanup();
+                if (res.redirect) {
+                    window.location.href = res.redirect;
+                }
+            } catch (e) {
+                console.error('Could not end classroom session:', e);
+            }
+        },
+
         // Chat Actions
         async sendMessage() {
             if (!this.newMessage.trim()) return;
@@ -292,7 +486,7 @@ export function virtualClassroom(config = {}) {
             this.newMessage = '';
 
             try {
-                await fetch(`/api/classroom/${this.roomId}/message`, {
+                const response = await fetch(`/api/classroom/${this.roomId}/message`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -300,6 +494,11 @@ export function virtualClassroom(config = {}) {
                     },
                     body: JSON.stringify({ message: msgText }),
                 });
+                const res = await response.json();
+                if (res.status === 'success' && res.message && !this.messages.some(m => String(m.id) === String(res.message.id))) {
+                    this.messages.push(res.message);
+                    this.scrollChatToBottom();
+                }
             } catch (err) {
                 console.error('Failed to send message:', err);
             }
@@ -307,7 +506,7 @@ export function virtualClassroom(config = {}) {
 
         addSystemMessage(text) {
             this.messages.push({
-                id: Math.random().toString(36).substring(7),
+                id: 'sys-' + Math.random().toString(36).substring(2, 9),
                 is_system: true,
                 content: text,
                 created_at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -342,7 +541,7 @@ export function virtualClassroom(config = {}) {
             }
         },
 
-        async broadcastWhiteboardAction(action, data) {
+        async broadcastWhiteboardAction(action, data, snapshot = null) {
             try {
                 await fetch(`/api/classroom/${this.roomId}/whiteboard`, {
                     method: 'POST',
@@ -353,6 +552,7 @@ export function virtualClassroom(config = {}) {
                     body: JSON.stringify({
                         action: action,
                         data: data,
+                        snapshot: snapshot,
                     }),
                 });
             } catch (e) {
@@ -361,12 +561,14 @@ export function virtualClassroom(config = {}) {
         },
 
         handleIncomingSignal(e) {
-            // Ignore if targeted to someone else
-            if (e.targetUserId && e.targetUserId !== this.currentUser.id) {
+            if (e.targetUserId && Number(e.targetUserId) !== Number(this.currentUser.id)) {
                 return;
             }
 
-            const senderId = e.sender.id;
+            const senderId = Number(e.sender.id);
+            if (senderId === Number(this.currentUser.id) && e.type !== 'session-ended') {
+                return;
+            }
 
             if (e.type === 'offer') {
                 this.mediaEngine.handleOffer(senderId, e.payload.sdp);
@@ -374,66 +576,127 @@ export function virtualClassroom(config = {}) {
                 this.mediaEngine.handleAnswer(senderId, e.payload.sdp);
             } else if (e.type === 'ice-candidate') {
                 this.mediaEngine.handleIceCandidate(senderId, e.payload.candidate);
+            } else if (e.type === 'mic-toggle') {
+                this.mutedAudioUsers[senderId] = !!e.payload?.muted;
+            } else if (e.type === 'camera-toggle') {
+                this.mutedVideoUsers[senderId] = !!e.payload?.muted;
+            } else if (e.type === 'mute-request' || e.type === 'mute-all') {
+                if (this.mediaEngine && (!this.isTutor || e.type === 'mute-request')) {
+                    this.isAudioMuted = this.mediaEngine.setAudioMuted(true);
+                    this.sendSignal('mic-toggle', { muted: true });
+                    this.addSystemMessage('Your microphone was muted by the host.');
+                }
+            } else if (e.type === 'kick-user') {
+                if (this.mediaEngine) this.mediaEngine.cleanup();
+                alert('You have been removed from this classroom session by the host.');
+                window.location.href = this.leaveRedirectUrl;
+            } else if (e.type === 'room-lock') {
+                this.isLocked = !!e.payload?.is_locked;
+                this.addSystemMessage(this.isLocked ? 'Room locked by host.' : 'Room unlocked by host.');
+            } else if (e.type === 'session-ended') {
+                this.isEnded = true;
+                if (this.mediaEngine) this.mediaEngine.cleanup();
+                this.addSystemMessage('The host has ended this classroom session.');
+            } else if (e.type === 'material-uploaded' && e.payload?.material) {
+                const mat = e.payload.material;
+                if (!this.uploadedMaterials.some(m => m.url === mat.url)) {
+                    this.uploadedMaterials.push(mat);
+                    this.addSystemMessage(`${e.sender.name} shared ${mat.filename}.`);
+                }
             } else if (e.type === 'hand-raise') {
-                if (e.payload.raised) {
-                    this.raisedHands.push(e.sender);
-                    this.addSystemMessage(`✋ ${e.sender.name} raised hand`);
+                if (e.payload?.raised) {
+                    if (!this.hasRaisedHand(senderId)) {
+                        this.raisedHands.push(e.sender);
+                    }
+                    this.addSystemMessage(`${e.sender.name} raised their hand.`);
                 } else {
-                    this.raisedHands = this.raisedHands.filter(u => u.id !== e.sender.id);
+                    this.raisedHands = this.raisedHands.filter(u => Number(u.id) !== senderId);
                 }
             } else if (e.type === 'screen-share-start') {
+                this.remotePresenterId = senderId;
                 this.setStage('screen-share');
                 this.addSystemMessage(`${e.sender.name} started sharing screen.`);
             } else if (e.type === 'screen-share-stop') {
+                if (Number(this.remotePresenterId) === senderId) {
+                    this.remotePresenterId = null;
+                    const screenVideo = document.getElementById('screen-video-feed');
+                    if (screenVideo && !this.isScreenSharing) screenVideo.srcObject = null;
+                }
                 this.setStage('whiteboard');
                 this.addSystemMessage(`${e.sender.name} stopped sharing screen.`);
             }
         },
 
         handleRemoteStreamAdded(remoteUserId, stream) {
-            let container = document.getElementById(`peer-video-wrap-${remoteUserId}`);
-            if (!container) {
-                const grid = document.getElementById('remote-videos-grid');
-                if (grid) {
-                    const wrap = document.createElement('div');
-                    wrap.id = `peer-video-wrap-${remoteUserId}`;
-                    wrap.className = 'remote-video-card';
-                    wrap.innerHTML = `
-                        <video id="peer-video-${remoteUserId}" autoplay playsinline class="video-feed-element"></video>
-                        <span class="peer-name-tag">Student</span>
-                    `;
-                    grid.appendChild(wrap);
-                }
-            }
-
-            const video = document.getElementById(`peer-video-${remoteUserId}`);
-            if (video) {
-                video.srcObject = stream;
-            }
+            this.remoteStreams = {
+                ...this.remoteStreams,
+                [Number(remoteUserId)]: stream,
+            };
+            this.$nextTick(() => {
+                this.attachAllRemoteStreams();
+                this.attachPresenterScreenStream();
+            });
         },
 
         handleRemoteStreamRemoved(remoteUserId) {
-            const wrap = document.getElementById(`peer-video-wrap-${remoteUserId}`);
-            if (wrap) {
-                wrap.remove();
+            const updated = { ...this.remoteStreams };
+            delete updated[Number(remoteUserId)];
+            this.remoteStreams = updated;
+        },
+
+        attachAllRemoteStreams() {
+            for (const [id, stream] of Object.entries(this.remoteStreams)) {
+                const video = document.getElementById(`peer-video-${id}`);
+                if (video && video.srcObject !== stream) {
+                    video.srcObject = stream;
+                    video.play().catch(() => {});
+                }
             }
         },
 
-        leaveClassroom() {
-            if (confirm('Are you sure you want to leave the virtual classroom?')) {
-                if (this.mediaEngine) {
-                    this.mediaEngine.cleanup();
-                }
-                window.location.href = '/dashboard';
+        attachPresenterScreenStream() {
+            const screenVideo = document.getElementById('screen-video-feed');
+            if (!screenVideo) return;
+
+            if (this.isScreenSharing && this.mediaEngine?.screenStream) {
+                screenVideo.srcObject = this.mediaEngine.screenStream;
+                screenVideo.play().catch(() => {});
+            } else if (this.remotePresenterId && this.remoteStreams[this.remotePresenterId]) {
+                screenVideo.srcObject = this.remoteStreams[this.remotePresenterId];
+                screenVideo.play().catch(() => {});
             }
+        },
+
+        notifyLeaveBeacon() {
+            const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            if (navigator.sendBeacon) {
+                const formData = new FormData();
+                formData.append('_token', token);
+                navigator.sendBeacon(`/api/classroom/${this.roomId}/leave`, formData);
+            }
+        },
+
+        async leaveClassroom() {
+            if (!confirm('Are you sure you want to leave the virtual classroom?')) return;
+            if (this.timerHandle) clearInterval(this.timerHandle);
+            if (this.mediaEngine) this.mediaEngine.cleanup();
+            try {
+                await fetch(`/api/classroom/${this.roomId}/leave`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                });
+            } catch (e) {
+                // Continue navigation cleanly
+            }
+            window.location.href = this.leaveRedirectUrl;
         },
     };
 }
 
-// Attach globally to window
 window.virtualClassroom = virtualClassroom;
 
-// Register on Alpine instance
 if (window.Alpine) {
     window.Alpine.data('virtualClassroom', virtualClassroom);
 } else {

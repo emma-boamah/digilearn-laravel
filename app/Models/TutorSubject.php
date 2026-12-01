@@ -13,6 +13,7 @@ class TutorSubject extends Model
         'user_id',
         'subject_id',
         'hourly_rate',
+        'education_level',
     ];
 
     protected $casts = [

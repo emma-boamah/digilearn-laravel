@@ -47,11 +47,21 @@ Broadcast::channel('classroom.{roomId}', function ($user, $roomId) {
     if (!$user) {
         return false;
     }
+
+    $classroomService = app(\App\Services\ClassroomService::class);
+    $virtualClass = $classroomService->resolveRoom($roomId);
+
+    if (!$virtualClass || !$classroomService->canAccessRoom($virtualClass, $user)) {
+        return false;
+    }
+
+    $isHost = $virtualClass->isHost($user);
+
     return [
         'id' => $user->id,
         'name' => $user->name,
-        'role' => $user->role ?? ($user->tutorProfile ? 'tutor' : 'student'),
+        'role' => $isHost ? 'tutor' : ($user->role ?? ($user->tutorProfile ? 'tutor' : 'student')),
         'avatar_initial' => strtoupper(substr($user->name, 0, 1)),
-        'is_tutor' => (bool) $user->tutorProfile,
+        'is_tutor' => $isHost,
     ];
 });

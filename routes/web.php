@@ -528,6 +528,9 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/api/classroom/{roomId}/whiteboard', [VirtualClassroomController::class, 'syncWhiteboard'])->name('classroom.whiteboard');
             Route::get('/api/classroom/{roomId}/ice-servers', [VirtualClassroomController::class, 'getIceServers'])->name('classroom.ice-servers');
             Route::post('/api/classroom/{roomId}/upload-material', [VirtualClassroomController::class, 'uploadMaterial'])->name('classroom.upload-material');
+            Route::post('/api/classroom/{roomId}/leave', [VirtualClassroomController::class, 'leave'])->name('classroom.leave');
+            Route::post('/api/classroom/{roomId}/lock', [VirtualClassroomController::class, 'toggleLock'])->name('classroom.lock');
+            Route::post('/api/classroom/{roomId}/end', [VirtualClassroomController::class, 'endSession'])->name('classroom.end');
 
             // Tutors and Bookings (Personalized Learning)
             Route::prefix('tutors')->name('tutors.')->group(function () {
@@ -573,6 +576,10 @@ Route::middleware(['auth'])->group(function () {
                 // Analytics
                 Route::get('/analytics', [TutorAnalyticsController::class, 'index'])->name('analytics.index');
                 Route::get('/analytics/api', [TutorAnalyticsController::class, 'apiStats'])->name('analytics.api');
+
+                // Live Classroom Hub & Instant Room Launcher
+                Route::get('/classroom', [TutorController::class, 'classroomHub'])->name('classroom.hub');
+                Route::post('/classroom/instant', [TutorController::class, 'startInstantClassroom'])->name('classroom.instant');
 
                 Route::get('/{tutorId}', [TutorController::class, 'show'])->name('show');
             });

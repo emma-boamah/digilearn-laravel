@@ -1,6 +1,6 @@
 /**
  * DigiLearn Interactive Collaborative Whiteboard Engine
- * Built with Fabric.js, KaTeX math rendering, and PDF.js slide loading.
+ * Built with Fabric.js, KaTeX math rendering, PDF.js slide loading, object ID tracking, and state snapshots.
  */
 
 export class VirtualWhiteboard {
@@ -10,25 +10,53 @@ export class VirtualWhiteboard {
         this.userId = options.userId || null;
         this.userName = options.userName || 'User';
         this.isTutor = options.isTutor || false;
+        this.initialState = options.initialState || null;
         this.onSync = options.onSync || null;
+        this.onPageChange = options.onPageChange || null;
 
-        // Current tool settings
-        this.currentTool = 'pen'; // 'select', 'pen', 'highlighter', 'rect', 'circle', 'line', 'arrow', 'text', 'eraser'
-        this.currentColor = '#2677B8'; // Default DigiLearn blue
+        this.currentTool = 'pen';
+        this.currentColor = '#2677B8';
         this.currentWidth = 3;
         this.isDrawing = false;
+        this.isReceivingRemote = false;
 
-        // History for Undo/Redo
         this.history = [];
         this.historyIndex = -1;
         this.isStateChanging = false;
 
-        // Multi-page slides (PDF)
         this.currentPage = 1;
         this.totalPages = 1;
         this.pdfDoc = null;
+        this.currentPdfUrl = null;
 
         this.initCanvas();
+    }
+
+    generateObjectId() {
+        return `obj-${this.userId || 'u'}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    ensureObjectId(obj) {
+        if (obj && !obj.id) {
+            obj.set('id', this.generateObjectId());
+        }
+        return obj;
+    }
+
+    serializeObject(obj) {
+        this.ensureObjectId(obj);
+        return obj.toObject(['id', 'name']);
+    }
+
+    exportSnapshot() {
+        if (!this.canvas) return null;
+        return JSON.stringify(this.canvas.toJSON(['id', 'name']));
+    }
+
+    emitSync(action, data, includeSnapshot = true) {
+        if (!this.onSync || this.isReceivingRemote) return;
+        const snapshot = includeSnapshot && action !== 'clear' ? this.exportSnapshot() : null;
+        this.onSync(action, data, snapshot);
     }
 
     initCanvas() {
@@ -58,17 +86,40 @@ export class VirtualWhiteboard {
             preserveObjectStacking: true,
         });
 
-        // Configure default freehand brush
         this.setupBrush();
-
-        // Canvas event listeners
         this.setupEventListeners();
-
-        // Responsive resize
         window.addEventListener('resize', () => this.resizeCanvas());
 
-        // Save initial blank state
-        this.saveState();
+        if (this.initialState) {
+            this.loadSnapshot(this.initialState, false);
+        } else {
+            this.saveState();
+        }
+    }
+
+    loadSnapshot(jsonState, broadcast = false) {
+        if (!this.canvas || !jsonState) return;
+        this.isStateChanging = true;
+        this.isReceivingRemote = !broadcast;
+        try {
+            const parsed = typeof jsonState === 'string' ? JSON.parse(jsonState) : jsonState;
+            this.canvas.loadFromJSON(parsed, () => {
+                if (!this.canvas.backgroundColor) {
+                    this.canvas.backgroundColor = '#ffffff';
+                }
+                this.canvas.renderAll();
+                this.isStateChanging = false;
+                this.isReceivingRemote = false;
+                this.saveState();
+                if (broadcast) {
+                    this.emitSync('load-state', { json: parsed, page: this.currentPage }, false);
+                }
+            });
+        } catch (err) {
+            this.isStateChanging = false;
+            this.isReceivingRemote = false;
+            console.warn('Could not load saved whiteboard state:', err);
+        }
     }
 
     setupBrush() {
@@ -80,25 +131,24 @@ export class VirtualWhiteboard {
     }
 
     setupEventListeners() {
-        // Broadcast stroke when path is created
         this.canvas.on('path:created', (e) => {
+            if (this.isReceivingRemote) return;
+            const serialized = this.serializeObject(e.path);
             this.saveState();
-            if (this.onSync && !this.isReceivingRemote) {
-                this.onSync('add-object', {
-                    object: e.path.toObject(['id', 'name']),
-                    page: this.currentPage,
-                });
-            }
+            this.emitSync('add-object', {
+                object: serialized,
+                page: this.currentPage,
+            });
         });
 
         this.canvas.on('object:modified', (e) => {
+            if (this.isReceivingRemote || !e.target) return;
+            const serialized = this.serializeObject(e.target);
             this.saveState();
-            if (this.onSync && !this.isReceivingRemote) {
-                this.onSync('modify-object', {
-                    object: e.target.toObject(['id', 'name']),
-                    page: this.currentPage,
-                });
-            }
+            this.emitSync('modify-object', {
+                object: serialized,
+                page: this.currentPage,
+            });
         });
 
         this.canvas.on('mouse:down', (e) => this.handleMouseDown(e));
@@ -107,6 +157,7 @@ export class VirtualWhiteboard {
     }
 
     setTool(tool) {
+        const fb = window.fabric || (typeof fabric !== 'undefined' ? fabric : null);
         this.currentTool = tool;
         this.canvas.isDrawingMode = false;
         this.canvas.selection = false;
@@ -114,20 +165,16 @@ export class VirtualWhiteboard {
         if (tool === 'select') {
             this.canvas.selection = true;
             this.canvas.defaultCursor = 'default';
-        } else if (tool === 'pen') {
+        } else if (tool === 'pen' && fb) {
             this.canvas.isDrawingMode = true;
-            this.canvas.freeDrawingBrush = new fabric.PencilBrush(this.canvas);
+            this.canvas.freeDrawingBrush = new fb.PencilBrush(this.canvas);
             this.canvas.freeDrawingBrush.color = this.currentColor;
             this.canvas.freeDrawingBrush.width = parseInt(this.currentWidth, 10);
-        } else if (tool === 'highlighter') {
+        } else if (tool === 'highlighter' && fb) {
             this.canvas.isDrawingMode = true;
-            this.canvas.freeDrawingBrush = new fabric.PencilBrush(this.canvas);
-            // Semi-transparent RGBA color
-            const rgba = this.hexToRgba(this.currentColor, 0.35);
-            this.canvas.freeDrawingBrush.color = rgba;
+            this.canvas.freeDrawingBrush = new fb.PencilBrush(this.canvas);
+            this.canvas.freeDrawingBrush.color = this.hexToRgba(this.currentColor, 0.35);
             this.canvas.freeDrawingBrush.width = parseInt(this.currentWidth, 10) * 4;
-        } else if (tool === 'eraser') {
-            this.canvas.defaultCursor = 'crosshair';
         } else {
             this.canvas.defaultCursor = 'crosshair';
         }
@@ -135,18 +182,16 @@ export class VirtualWhiteboard {
 
     setColor(color) {
         this.currentColor = color;
-        if (this.canvas.freeDrawingBrush) {
-            if (this.currentTool === 'highlighter') {
-                this.canvas.freeDrawingBrush.color = this.hexToRgba(color, 0.35);
-            } else {
-                this.canvas.freeDrawingBrush.color = color;
-            }
+        if (this.canvas && this.canvas.freeDrawingBrush) {
+            this.canvas.freeDrawingBrush.color = this.currentTool === 'highlighter'
+                ? this.hexToRgba(color, 0.35)
+                : color;
         }
     }
 
     setWidth(width) {
         this.currentWidth = width;
-        if (this.canvas.freeDrawingBrush) {
+        if (this.canvas && this.canvas.freeDrawingBrush) {
             const mult = this.currentTool === 'highlighter' ? 4 : 1;
             this.canvas.freeDrawingBrush.width = parseInt(width, 10) * mult;
         }
@@ -165,6 +210,7 @@ export class VirtualWhiteboard {
 
         if (this.currentTool === 'rect') {
             this.activeShape = new fb.Rect({
+                id: this.generateObjectId(),
                 left: this.origX,
                 top: this.origY,
                 originX: 'left',
@@ -179,6 +225,7 @@ export class VirtualWhiteboard {
             this.canvas.add(this.activeShape);
         } else if (this.currentTool === 'circle') {
             this.activeShape = new fb.Ellipse({
+                id: this.generateObjectId(),
                 left: this.origX,
                 top: this.origY,
                 originX: 'left',
@@ -194,6 +241,7 @@ export class VirtualWhiteboard {
         } else if (this.currentTool === 'line') {
             const points = [this.origX, this.origY, this.origX, this.origY];
             this.activeShape = new fb.Line(points, {
+                id: this.generateObjectId(),
                 strokeWidth: parseInt(this.currentWidth, 10),
                 stroke: this.currentColor,
                 selectable: true,
@@ -201,6 +249,7 @@ export class VirtualWhiteboard {
             this.canvas.add(this.activeShape);
         } else if (this.currentTool === 'text') {
             const text = new fb.IText('Type lesson notes here...', {
+                id: this.generateObjectId(),
                 left: this.origX,
                 top: this.origY,
                 fontFamily: 'Inter, sans-serif',
@@ -213,18 +262,16 @@ export class VirtualWhiteboard {
             text.enterEditing();
             this.isDrawing = false;
             this.saveState();
-            if (this.onSync) {
-                this.onSync('add-object', { object: text.toObject(), page: this.currentPage });
-            }
+            this.emitSync('add-object', { object: this.serializeObject(text), page: this.currentPage });
         } else if (this.currentTool === 'eraser') {
             if (e.target) {
                 const targetObj = e.target;
+                const serialized = this.serializeObject(targetObj);
                 this.canvas.remove(targetObj);
                 this.saveState();
-                if (this.onSync) {
-                    this.onSync('remove-object', { object: targetObj.toObject(), page: this.currentPage });
-                }
+                this.emitSync('remove-object', { object: serialized, page: this.currentPage });
             }
+            this.isDrawing = false;
         }
     }
 
@@ -255,27 +302,33 @@ export class VirtualWhiteboard {
         if (this.isDrawing && this.activeShape) {
             this.activeShape.setCoords();
             this.saveState();
-            if (this.onSync) {
-                this.onSync('add-object', { object: this.activeShape.toObject(), page: this.currentPage });
-            }
+            this.emitSync('add-object', { object: this.serializeObject(this.activeShape), page: this.currentPage });
         }
         this.isDrawing = false;
         this.activeShape = null;
     }
 
     clearCanvas(broadcast = true) {
+        if (!this.canvas) return;
         this.canvas.clear();
         this.canvas.backgroundColor = '#ffffff';
+        this.pdfDoc = null;
+        this.currentPdfUrl = null;
+        this.currentPage = 1;
+        this.totalPages = 1;
+        if (this.onPageChange) {
+            this.onPageChange(this.currentPage, this.totalPages, false);
+        }
         this.canvas.renderAll();
         this.saveState();
-        if (broadcast && this.onSync) {
-            this.onSync('clear', { page: this.currentPage });
+        if (broadcast) {
+            this.emitSync('clear', { page: this.currentPage }, false);
         }
     }
 
     saveState() {
-        if (this.isStateChanging) return;
-        const json = JSON.stringify(this.canvas.toJSON());
+        if (this.isStateChanging || !this.canvas) return;
+        const json = JSON.stringify(this.canvas.toJSON(['id', 'name']));
         this.history = this.history.slice(0, this.historyIndex + 1);
         this.history.push(json);
         this.historyIndex++;
@@ -288,9 +341,7 @@ export class VirtualWhiteboard {
             this.canvas.loadFromJSON(this.history[this.historyIndex], () => {
                 this.canvas.renderAll();
                 this.isStateChanging = false;
-                if (this.onSync) {
-                    this.onSync('load-state', { json: this.history[this.historyIndex], page: this.currentPage });
-                }
+                this.emitSync('load-state', { json: this.history[this.historyIndex], page: this.currentPage }, false);
             });
         }
     }
@@ -302,18 +353,14 @@ export class VirtualWhiteboard {
             this.canvas.loadFromJSON(this.history[this.historyIndex], () => {
                 this.canvas.renderAll();
                 this.isStateChanging = false;
-                if (this.onSync) {
-                    this.onSync('load-state', { json: this.history[this.historyIndex], page: this.currentPage });
-                }
+                this.emitSync('load-state', { json: this.history[this.historyIndex], page: this.currentPage }, false);
             });
         }
     }
 
-    // Insert LaTeX Formula onto Canvas
     insertMathFormula(latexStr) {
         if (!window.katex) return;
         try {
-            // Render LaTeX to an SVG or offscreen container
             const container = document.createElement('div');
             container.style.position = 'absolute';
             container.style.left = '-9999px';
@@ -324,7 +371,6 @@ export class VirtualWhiteboard {
                 throwOnError: false,
             });
 
-            // Convert rendered text to canvas text
             const textContent = container.innerText || latexStr;
             document.body.removeChild(container);
 
@@ -332,6 +378,7 @@ export class VirtualWhiteboard {
             if (!fb || !this.canvas) return;
 
             const mathObj = new fb.IText(textContent, {
+                id: this.generateObjectId(),
                 left: this.canvas.width / 3,
                 top: this.canvas.height / 3,
                 fontFamily: 'KaTeX_Main, Times New Roman, serif',
@@ -346,38 +393,43 @@ export class VirtualWhiteboard {
             this.canvas.renderAll();
             this.saveState();
 
-            if (this.onSync) {
-                this.onSync('add-object', { object: mathObj.toObject(), page: this.currentPage });
-            }
+            this.emitSync('add-object', { object: this.serializeObject(mathObj), page: this.currentPage });
         } catch (err) {
             console.error('KaTeX render error:', err);
         }
     }
 
-    // Load PDF Document onto background
-    async loadPdf(pdfUrl) {
+    async loadPdf(pdfUrl, broadcast = true, page = 1) {
         if (!window.pdfjsLib) {
             console.warn('PDF.js library not loaded');
             return;
         }
 
         try {
+            this.currentPdfUrl = pdfUrl;
             const loadingTask = window.pdfjsLib.getDocument(pdfUrl);
             this.pdfDoc = await loadingTask.promise;
             this.totalPages = this.pdfDoc.numPages;
-            this.currentPage = 1;
-            await this.renderPdfPage(1);
+            this.currentPage = Math.min(Math.max(1, page), this.totalPages);
+            await this.renderPdfPage(this.currentPage, false);
+
+            if (broadcast) {
+                this.emitSync('load-pdf', { url: pdfUrl, page: this.currentPage }, false);
+            }
         } catch (err) {
             console.error('Failed to load PDF slide:', err);
         }
     }
 
-    async renderPdfPage(pageNumber) {
+    async renderPdfPage(pageNumber, broadcast = true) {
         if (!this.pdfDoc || !this.canvas) return;
         const fb = window.fabric || (typeof fabric !== 'undefined' ? fabric : null);
         if (!fb) return;
 
-        const page = await this.pdfDoc.getPage(pageNumber);
+        const targetPage = Math.min(Math.max(1, pageNumber), this.totalPages);
+        this.currentPage = targetPage;
+
+        const page = await this.pdfDoc.getPage(targetPage);
         const viewport = page.getViewport({ scale: 1.5 });
 
         const offscreenCanvas = document.createElement('canvas');
@@ -390,42 +442,91 @@ export class VirtualWhiteboard {
         const imgData = offscreenCanvas.toDataURL('image/png');
         fb.Image.fromURL(imgData, (img) => {
             img.scaleToWidth(this.canvas.width);
-            this.canvas.setBackgroundImage(img, this.canvas.renderAll.bind(this.canvas));
-            this.saveState();
+            this.canvas.setBackgroundImage(img, () => {
+                this.canvas.renderAll();
+                this.saveState();
+                if (broadcast) {
+                    this.emitSync('change-page', { page: targetPage, url: this.currentPdfUrl }, false);
+                }
+            });
         });
+
+        if (this.onPageChange) {
+            this.onPageChange(this.currentPage, this.totalPages, true);
+        }
     }
 
-    // Remote Sync handler for incoming peer strokes
+    nextPdfPage() {
+        if (this.pdfDoc && this.currentPage < this.totalPages) {
+            this.renderPdfPage(this.currentPage + 1, true);
+        }
+    }
+
+    prevPdfPage() {
+        if (this.pdfDoc && this.currentPage > 1) {
+            this.renderPdfPage(this.currentPage - 1, true);
+        }
+    }
+
     handleRemoteAction(action, data) {
         if (!this.canvas) return;
         const fb = window.fabric || (typeof fabric !== 'undefined' ? fabric : null);
 
         this.isReceivingRemote = true;
-        if (action === 'clear') {
-            this.canvas.clear();
-            this.canvas.backgroundColor = '#ffffff';
-            this.canvas.renderAll();
-        } else if (action === 'add-object' && fb) {
-            fb.util.enlivenObjects([data.object], (objects) => {
-                objects.forEach((obj) => {
-                    this.canvas.add(obj);
+        try {
+            if (action === 'clear') {
+                this.clearCanvas(false);
+            } else if (action === 'add-object' && fb && data.object) {
+                fb.util.enlivenObjects([data.object], (objects) => {
+                    objects.forEach((obj) => {
+                        if (data.object.id && !obj.id) {
+                            obj.set('id', data.object.id);
+                        }
+                        const existing = obj.id
+                            ? this.canvas.getObjects().find(o => o.id === obj.id)
+                            : null;
+                        if (!existing) {
+                            this.canvas.add(obj);
+                        }
+                    });
+                    this.canvas.renderAll();
+                    this.saveState();
                 });
-                this.canvas.renderAll();
-            });
-        } else if (action === 'remove-object') {
-            // Remove matching object by coordinates/type
-            const objects = this.canvas.getObjects();
-            const target = objects.find(o => o.left === data.object.left && o.top === data.object.top);
-            if (target) {
-                this.canvas.remove(target);
-                this.canvas.renderAll();
+            } else if (action === 'modify-object' && data.object) {
+                const target = this.canvas.getObjects().find(o =>
+                    (data.object.id && o.id === data.object.id)
+                    || (o.left === data.object.left && o.top === data.object.top && o.type === data.object.type)
+                );
+                if (target) {
+                    target.set(data.object);
+                    target.setCoords();
+                    this.canvas.renderAll();
+                    this.saveState();
+                }
+            } else if (action === 'remove-object' && data.object) {
+                const target = this.canvas.getObjects().find(o =>
+                    (data.object.id && o.id === data.object.id)
+                    || (o.left === data.object.left && o.top === data.object.top)
+                );
+                if (target) {
+                    this.canvas.remove(target);
+                    this.canvas.renderAll();
+                    this.saveState();
+                }
+            } else if (action === 'load-state' && data.json) {
+                this.loadSnapshot(data.json, false);
+            } else if (action === 'load-pdf' && data.url) {
+                this.loadPdf(data.url, false, data.page || 1);
+            } else if (action === 'change-page' && data.page) {
+                if (this.pdfDoc) {
+                    this.renderPdfPage(data.page, false);
+                } else if (data.url) {
+                    this.loadPdf(data.url, false, data.page);
+                }
             }
-        } else if (action === 'load-state') {
-            this.canvas.loadFromJSON(data.json, () => {
-                this.canvas.renderAll();
-            });
+        } finally {
+            this.isReceivingRemote = false;
         }
-        this.isReceivingRemote = false;
     }
 
     resizeCanvas() {

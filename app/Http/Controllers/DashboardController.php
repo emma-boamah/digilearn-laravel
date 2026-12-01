@@ -10,6 +10,9 @@ use Illuminate\Support\Str;
 use Carbon\Carbon;
 use App\Models\SavedLesson;
 use App\Models\VirtualClass;
+use App\Models\Booking;
+use App\Models\ClassroomParticipant;
+use App\Services\ClassroomService;
 use App\Models\Comment;
 use App\Models\Video;
 use App\Models\UserNote;
@@ -587,151 +590,91 @@ class DashboardController extends Controller
     }
 
     /**
-     * Handle joining a class
+     * Handle joining a class or viewing available live classes & 1-on-1 tutor sessions.
      */
-    public function joinClass(Request $request)
+    public function joinClass(Request $request, ClassroomService $classroomService)
     {
         $user = Auth::user();
-
-        // Superuser can join any class
-        if ($user->is_superuser) {
-            $userGrade = $user->grade;
-
-            // Find an active class for the user's grade level
-            $virtualClass = VirtualClass::active()->forGrade($userGrade)->first();
-
-            if (!$virtualClass) {
-                // If no active class, try to find a class where the user is currently assigned
-                if ($user->current_room_id && $user->virtualClass) {
-                    $virtualClass = $user->virtualClass;
-                } else {
-                    Log::info('superuser_join_class_no_active_class', [
-                        'user_id' => Auth::id(),
-                        'user_grade' => $userGrade,
-                        'ip' => request()->ip(),
-                    ]);
-                    return redirect()->route('dashboard.main')
-                        ->with('info', 'No active class for your grade level at the moment. Please check back later or contact support.');
-                }
-            }
-
-            try {
-                $user->update([
-                    'current_room_id' => $virtualClass->room_id,
-                    'is_online' => true,
-                    'last_activity_at' => now(),
-                ]);
-
-                Log::channel('security')->info('superuser_joined_class', [
-                    'user_id' => Auth::id(),
-                    'user_grade' => $userGrade,
-                    'room_id' => $virtualClass->room_id,
-                    'ip' => request()->ip(),
-                    'timestamp' => Carbon::now()->toISOString()
-                ]);
-
-                return redirect()->route('dashboard.classroom.show', $virtualClass->room_id);
-
-            } catch (\Exception $e) {
-                Log::error('superuser_join_class_error', [
-                    'user_id' => Auth::id(),
-                    'user_grade' => $userGrade,
-                    'error' => $e->getMessage(),
-                    'ip' => request()->ip(),
-                ]);
-                return redirect()->back()->with('error', 'Failed to join class. Please try again.');
-            }
-        }
-
-        // Regular users must have access to live classes
-        if (!$user->canJoinLiveClasses()) {
-            Log::info('Class join denied: no live classes access', [
-                'user_id' => $user->id,
-                'current_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'none',
-                'features' => $user->currentSubscription?->pricingPlan?->features ?? [],
-                'timestamp' => now()->toISOString()
-            ]);
-            return redirect()->route('pricing')
-                ->with('warning', 'Please upgrade your subscription to access live classes.');
-        }
-
-        Log::info('Class join allowed: has live classes access', [
-            'user_id' => $user->id,
-            'current_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'none',
-            'timestamp' => now()->toISOString()
-        ]);
-
         $userGrade = $user->grade;
 
-        // Find an active class for the user's grade level
-        $virtualClass = VirtualClass::active()->forGrade($userGrade)->first();
+        $liveGradeClasses = collect();
+        if ($user->is_superuser || !\App\Models\PlatformSetting::isSubscriptionEnabled() || $user->canJoinLiveClasses()) {
+            $query = VirtualClass::with('tutor')
+                ->whereNull('booking_id')
+                ->where('is_active', true)
+                ->whereIn('status', ['scheduled', 'active'])
+                ->where(function ($q) {
+                    $q->whereNull('end_time')->orWhere('end_time', '>=', now());
+                });
 
-        if (!$virtualClass) {
-            if ($user->current_room_id && $user->virtualClass) {
-                $virtualClass = $user->virtualClass;
-            } else {
-                Log::info('join_class_no_active_class', [
-                    'user_id' => Auth::id(),
-                    'user_grade' => $userGrade,
-                    'ip' => request()->ip(),
-                ]);
-                return redirect()->route('dashboard.main')
-                    ->with('info', 'No active class for your grade level at the moment. Please check back later or contact support.');
+            if (!$user->is_superuser && $userGrade) {
+                $query->where(function ($q) use ($userGrade) {
+                    $q->where('grade_level', $userGrade)
+                      ->orWhere('grade_level', 'All Grades');
+                });
+            }
+
+            $liveGradeClasses = $query->orderBy('start_time', 'asc')->get();
+        }
+
+        $tutorBookings = Booking::with(['tutor', 'subject', 'virtualClass'])
+            ->where('student_id', $user->id)
+            ->whereIn('status', ['scheduled', 'confirmed', 'pending_scheduling'])
+            ->orderByRaw('start_time IS NULL, start_time ASC')
+            ->get();
+
+        foreach ($tutorBookings as $booking) {
+            if ($booking->isInternalClassroom() || ($booking->tutor?->tutorProfile?->scheduling_preference !== 'external')) {
+                $classroomService->provisionForBooking($booking);
             }
         }
+        $tutorBookings->load('virtualClass');
 
-        try {
-            $user->update([
-                'current_room_id' => $virtualClass->room_id,
-                'is_online' => true,
-                'last_activity_at' => now(),
-            ]);
-
-            Log::channel('security')->info('user_joined_class', [
-                'user_id' => Auth::id(),
-                'user_grade' => $userGrade,
-                'room_id' => $virtualClass->room_id,
-                'subscription_plan' => $user->currentSubscription?->pricingPlan?->name ?? 'Free',
-                'ip' => request()->ip(),
-                'timestamp' => Carbon::now()->toISOString()
-            ]);
-
-            return redirect()->route('dashboard.classroom.show', $virtualClass->room_id);
-
-        } catch (\Exception $e) {
-            Log::error('join_class_error', [
-                'user_id' => Auth::id(),
-                'user_grade' => $userGrade,
-                'error' => $e->getMessage(),
-                'ip' => request()->ip(),
-            ]);
-            return redirect()->back()->with('error', 'Failed to join class. Please try again.');
+        // Direct auto-redirect only when student has 1 live grade class and no separate sessions to pick from
+        if ($liveGradeClasses->count() === 1 && $tutorBookings->isEmpty() && $request->boolean('direct')) {
+            return redirect()->route('dashboard.classroom.show', $liveGradeClasses->first()->room_id);
         }
+
+        return view('dashboard.classes', compact('user', 'liveGradeClasses', 'tutorBookings'));
     }
-
-
 
     /**
      * Show the virtual classroom page.
      */
-    public function showClassroom($roomId)
+    public function showClassroom(string $roomId, ClassroomService $classroomService)
     {
         $user = Auth::user();
 
-        $virtualClass = VirtualClass::where('room_id', $roomId)->first();
-
+        $virtualClass = $classroomService->resolveRoom($roomId);
         if (!$virtualClass) {
-            $virtualClass = VirtualClass::create([
-                'tutor_id' => $user->id,
-                'room_id' => $roomId,
-                'topic' => 'Live Interactive Session',
-                'grade_level' => $user->grade ?? 'General',
-                'is_active' => true,
-                'start_time' => Carbon::now(),
-                'end_time' => Carbon::now()->addHours(2),
+            abort(404, 'Classroom session not found.');
+        }
+
+        if (!$classroomService->canAccessRoom($virtualClass, $user, true)) {
+            abort(403, 'You are not authorized to join this classroom session.');
+        }
+
+        $isHost = $virtualClass->isHost($user);
+
+        if ($isHost && $virtualClass->status === 'scheduled') {
+            $virtualClass->update([
                 'status' => 'active',
+                'is_active' => true,
+                'started_at' => $virtualClass->started_at ?? now(),
             ]);
         }
+
+        ClassroomParticipant::updateOrCreate(
+            [
+                'virtual_class_id' => $virtualClass->id,
+                'user_id' => $user->id,
+            ],
+            [
+                'role' => $isHost ? 'tutor' : ($user->role ?? ($user->tutorProfile ? 'tutor' : 'student')),
+                'joined_at' => now(),
+                'left_at' => null,
+            ]
+        );
 
         // Set user to this room and online
         $user->update([
@@ -749,7 +692,36 @@ class DashboardController extends Controller
             'timestamp' => Carbon::now()->toISOString()
         ]);
 
-        return view('dashboard.classroom', compact('virtualClass', 'user'));
+        $initialMessages = $virtualClass->messages()
+            ->latest('id')
+            ->take(100)
+            ->get()
+            ->reverse()
+            ->values()
+            ->map(fn ($msg) => [
+                'id' => (string) $msg->id,
+                'user_id' => $msg->user_id,
+                'user_name' => $msg->sender_name,
+                'user_role' => $msg->sender_role,
+                'avatar_initial' => strtoupper(substr($msg->sender_name, 0, 1)),
+                'is_system' => (bool) $msg->is_system,
+                'content' => $msg->content,
+                'created_at' => $msg->created_at?->format('h:i A') ?? now()->format('h:i A'),
+            ]);
+
+        $iceServers = $classroomService->getIceServers();
+        $initialMaterials = $virtualClass->materials ?? [];
+        $whiteboardState = $virtualClass->whiteboard_state;
+
+        return view('dashboard.classroom', compact(
+            'virtualClass',
+            'user',
+            'isHost',
+            'initialMessages',
+            'initialMaterials',
+            'whiteboardState',
+            'iceServers'
+        ));
     }
 
     /**

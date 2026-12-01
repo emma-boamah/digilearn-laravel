@@ -138,13 +138,13 @@
                                             <span style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-main);">
                                                 {{ $session->start_time ? $session->start_time->format('M d, Y @ h:i A') : 'Pending Scheduling' }}
                                             </span>
-                                            @if($tutorProfile->scheduling_preference === 'external' && $tutorProfile->scheduling_link)
+                                            @if($tutorProfile->scheduling_preference === 'external' && $tutorProfile->scheduling_link && !$session->isInternalClassroom())
                                                 <a href="{{ $tutorProfile->scheduling_link }}" target="_blank" style="display: inline-block; margin-top: 0.25rem; font-size: 0.8rem; font-weight: 600; color: white; background: var(--secondary-blue); padding: 0.3rem 0.75rem; border-radius: 6px; text-decoration: none;">
                                                     <i class="fa-solid fa-arrow-up-right-from-square"></i> External Scheduler
                                                 </a>
                                             @elseif($session->meeting_link)
-                                                <a href="{{ $session->meeting_link }}" target="_blank" style="display: inline-block; margin-top: 0.25rem; font-size: 0.8rem; font-weight: 600; color: white; background: var(--secondary-blue); padding: 0.3rem 0.75rem; border-radius: 6px; text-decoration: none;">
-                                                    <i class="fa-solid fa-video"></i> Open Meeting Link
+                                                <a href="{{ $session->meeting_link }}" style="display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.25rem; font-size: 0.8rem; font-weight: 700; color: white; background: var(--secondary-blue); padding: 0.38rem 0.8rem; border-radius: 7px; text-decoration: none;">
+                                                    <i class="fa-solid fa-video"></i> Join
                                                 </a>
                                             @endif
                                         </div>

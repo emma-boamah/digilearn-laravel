@@ -91,6 +91,60 @@ class TutorDashboardTest extends TestCase
             ->get(route('tutors.profile.settings'));
 
         $response->assertStatus(200);
-        $response->assertSee('Profile Settings');
+        $response->assertSee('Public Profile');
+        $response->assertSee('Subjects &amp; Rates', false);
+        $response->assertSee('Payout Details');
+    }
+
+    public function test_tutor_can_save_each_profile_tab_independently()
+    {
+        $subject = \App\Models\Subject::create([
+            'name' => 'Core Mathematics',
+            'slug' => 'core-mathematics',
+        ]);
+
+        // 1. Save Public Profile without payout fields
+        $this->actingAs($this->tutorUser)
+            ->put(route('tutors.profile.settings.update'), [
+                'section' => 'profile',
+                'legal_name' => 'Dr. Kwame Mensah',
+                'tagline' => 'Senior STEM Tutor',
+                'bio' => '10 years teaching physics and math.',
+                'qualifications' => 'Ph.D. Physics',
+                'scheduling_preference' => 'in_app',
+                'communication_handle' => 'kwame.mensah',
+            ])
+            ->assertRedirect(route('tutors.profile.settings', ['tab' => 'profile']));
+
+        $this->assertEquals('Dr. Kwame Mensah', $this->tutorUser->tutorProfile->fresh()->legal_name);
+
+        // 2. Save Subjects & Rates independently without profile or payout fields
+        $this->actingAs($this->tutorUser)
+            ->put(route('tutors.profile.settings.update'), [
+                'section' => 'subjects',
+                'subjects' => [$subject->id],
+                'rates' => [$subject->id => 85.00],
+                'levels' => [$subject->id => 'SHS 1–3'],
+            ])
+            ->assertRedirect(route('tutors.profile.settings', ['tab' => 'subjects']));
+
+        $this->assertDatabaseHas('tutor_subjects', [
+            'user_id' => $this->tutorUser->id,
+            'subject_id' => $subject->id,
+            'hourly_rate' => 85.00,
+            'education_level' => 'SHS 1–3',
+        ]);
+
+        // 3. Save Payout independently without profile or subjects
+        $this->actingAs($this->tutorUser)
+            ->put(route('tutors.profile.settings.update'), [
+                'section' => 'payout',
+                'payout_method' => 'momo',
+                'payout_momo_network' => 'MTN',
+                'payout_momo_number' => '0244123456',
+            ])
+            ->assertRedirect(route('tutors.profile.settings', ['tab' => 'payout']));
+
+        $this->assertEquals('0244123456', $this->tutorUser->tutorProfile->fresh()->payout_momo_number);
     }
 }
