@@ -34,13 +34,9 @@
     <header class="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16 items-center">
-                <div class="flex-shrink-0 flex items-center gap-2">
+                <a href="{{ route('tutors.index') }}" class="flex-shrink-0 flex items-center">
                     <img class="h-8 w-auto" src="{{ asset('images/shoutoutgh-logo.png') }}" alt="ShoutOutGh">
-                    <span class="font-bold text-xl tracking-tight text-gray-900">Tutor Onboarding</span>
-                </div>
-                <div>
-                    <a href="{{ route('tutors.index') }}" class="text-sm font-medium text-gray-500 hover:text-gray-900">Exit</a>
-                </div>
+                </a>
             </div>
         </div>
     </header>
@@ -112,7 +108,17 @@
 
         <!-- Main Form Area -->
         <div class="md:col-span-8 lg:col-span-9 bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-10">
-            
+            <div class="flex items-center justify-between pb-4 mb-6 border-b border-gray-100">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-sm font-bold tracking-tight text-gray-900">Tutor Onboarding</span>
+                    <span id="step-counter-label" class="text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">Step 1 of 4</span>
+                </div>
+                <a href="{{ route('tutors.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors">
+                    <span>Exit</span>
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </a>
+            </div>
+
             @if($errors->any())
                 <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6 rounded-md">
                     <div class="flex">
@@ -523,6 +529,11 @@
                 document.querySelectorAll('.step-container').forEach(el => el.classList.remove('active'));
                 // Show current step
                 document.getElementById('step-' + currentStep).classList.add('active');
+
+                const stepCounter = document.getElementById('step-counter-label');
+                if (stepCounter) {
+                    stepCounter.textContent = `Step ${currentStep} of ${totalSteps}`;
+                }
                 
                 // Update navigation indicators
                 for (let i = 1; i <= totalSteps; i++) {
