@@ -1059,7 +1059,7 @@
                             <div class="subject-item-card">
                                 <div>
                                     <div class="subject-name">{{ $ts->subject->name ?? 'Subject' }}</div>
-                                    <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">1-on-1 Interactive Session</div>
+                                    <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">{{ $ts->education_level ?: '1-on-1 Interactive Session' }}</div>
                                 </div>
                                 <div class="subject-rate">GHS {{ number_format($ts->hourly_rate, 2) }}/hr</div>
                             </div>

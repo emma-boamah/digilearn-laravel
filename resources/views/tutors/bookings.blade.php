@@ -76,13 +76,15 @@
                                 <!-- Accept Button / Form -->
                                 <form action="{{ route('tutors.bookings.accept', $booking->id) }}" method="POST" style="flex: 1;">
                                     @csrf
-                                    <input type="hidden" name="meeting_link" value="{{ $tutorProfile->scheduling_link ?? 'https://meet.google.com' }}">
+                                    @if(isset($tutorProfile) && $tutorProfile->scheduling_preference === 'external' && $tutorProfile->scheduling_link)
+                                        <input type="hidden" name="meeting_link" value="{{ $tutorProfile->scheduling_link }}">
+                                    @endif
                                     <button type="submit" style="width: 100%; background: #10b981; color: white; border: none; padding: 0.5rem; border-radius: 6px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
                                         Accept Request
                                     </button>
                                 </form>
 
-                                <!-- Decline Button / Modal Trigger -->
+                                <!-- Decline Button -->
                                 <form action="{{ route('tutors.bookings.decline', $booking->id) }}" method="POST" style="flex: 1;" onsubmit="return confirm('Decline booking request and refund student?');">
                                     @csrf
                                     <input type="hidden" name="decline_reason" value="Schedule conflict or unavailable">
@@ -92,11 +94,16 @@
                                 </form>
                             </div>
                         @elseif($tab === 'upcoming')
-                            <div style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; margin-top: 0.5rem;">
+                            <div style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+                                @if($booking->meeting_link)
+                                    <a href="{{ $booking->meeting_link }}" style="display: inline-flex; align-items: center; gap: 0.35rem; background: var(--secondary-blue); color: #ffffff; padding: 0.48rem 0.95rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; text-decoration: none; white-space: nowrap;">
+                                        <i class="fa-solid fa-video"></i> Join
+                                    </a>
+                                @endif
                                 <form action="{{ route('bookings.complete', $booking->id) }}" method="POST">
                                     @csrf
-                                    <button type="submit" style="width: 100%; background: var(--secondary-blue); color: white; border: none; padding: 0.5rem; border-radius: 6px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
-                                        Mark Session Completed & Release Credits
+                                    <button type="submit" style="display: inline-flex; align-items: center; background: transparent; color: var(--text-main); border: 1px solid var(--border-color); padding: 0.46rem 0.85rem; border-radius: 8px; font-weight: 600; font-size: 0.82rem; cursor: pointer; white-space: nowrap;">
+                                        Mark Completed
                                     </button>
                                 </form>
                             </div>

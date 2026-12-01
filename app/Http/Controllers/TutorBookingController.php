@@ -5,21 +5,30 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Booking;
 use App\Models\User;
+use App\Services\ClassroomService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class TutorBookingController extends Controller
 {
+    protected ClassroomService $classroomService;
+
+    public function __construct(ClassroomService $classroomService)
+    {
+        $this->classroomService = $classroomService;
+    }
+
     /**
      * Display list of bookings grouped by status tabs.
      */
     public function incoming(Request $request)
     {
         $user = Auth::user();
+        $tutorProfile = $user->tutorProfile;
 
         $tab = $request->input('tab', 'pending');
 
-        $query = Booking::with(['student', 'subject'])
+        $query = Booking::with(['student', 'subject', 'virtualClass'])
             ->where('tutor_id', $user->id);
 
         if ($tab === 'pending') {
@@ -41,7 +50,7 @@ class TutorBookingController extends Controller
             'cancelled' => Booking::where('tutor_id', $user->id)->where('status', 'cancelled')->count(),
         ];
 
-        return view('tutors.bookings', compact('user', 'bookings', 'tab', 'counts'));
+        return view('tutors.bookings', compact('user', 'tutorProfile', 'bookings', 'tab', 'counts'));
     }
 
     /**
@@ -51,19 +60,28 @@ class TutorBookingController extends Controller
     {
         $user = Auth::user();
 
-        $booking = Booking::where('id', $id)
+        $booking = Booking::with('virtualClass')
+            ->where('id', $id)
             ->where('tutor_id', $user->id)
             ->firstOrFail();
 
         $request->validate([
             'start_time' => 'nullable|date',
-            'meeting_link' => 'required|url',
+            'meeting_link' => 'nullable|url',
         ]);
 
         $updateData = [
             'status' => 'confirmed',
-            'meeting_link' => $request->meeting_link,
         ];
+
+        $tutorProfile = $user->tutorProfile;
+        $usesExternal = $tutorProfile
+            && $tutorProfile->scheduling_preference === 'external'
+            && $request->filled('meeting_link');
+
+        if ($usesExternal) {
+            $updateData['meeting_link'] = $request->meeting_link;
+        }
 
         if ($request->filled('start_time')) {
             $startTime = \Carbon\Carbon::parse($request->start_time);
@@ -73,7 +91,17 @@ class TutorBookingController extends Controller
 
         $booking->update($updateData);
 
-        return back()->with('success', 'Booking accepted and student notified with meeting details.');
+        if (!$usesExternal) {
+            $virtualClass = $this->classroomService->provisionForBooking($booking);
+            $virtualClass->update([
+                'start_time' => $booking->start_time ?? $virtualClass->start_time,
+                'end_time' => $booking->end_time ?? $virtualClass->end_time,
+                'status' => 'scheduled',
+                'is_active' => true,
+            ]);
+        }
+
+        return back()->with('success', 'Booking accepted and DigiLearn classroom room is ready for your session.');
     }
 
     /**
@@ -103,6 +131,14 @@ class TutorBookingController extends Controller
                 'cancelled_by' => $user->id,
                 'cancellation_reason' => 'Declined by tutor: ' . $request->decline_reason,
             ]);
+
+            if ($booking->virtualClass) {
+                $booking->virtualClass->update([
+                    'status' => 'cancelled',
+                    'is_active' => false,
+                    'ended_at' => now(),
+                ]);
+            }
 
             // Refund escrow credits back to student balance
             $student = User::find($booking->student_id);
@@ -135,11 +171,19 @@ class TutorBookingController extends Controller
         ]);
 
         $startTime = \Carbon\Carbon::parse($request->new_start_time);
+        $endTime = $startTime->copy()->addHour();
         $booking->update([
             'start_time' => $startTime,
-            'end_time' => $startTime->copy()->addHour(),
+            'end_time' => $endTime,
             'status' => 'scheduled',
         ]);
+
+        if ($booking->virtualClass) {
+            $booking->virtualClass->update([
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+            ]);
+        }
 
         return back()->with('success', 'Session time rescheduled successfully.');
     }

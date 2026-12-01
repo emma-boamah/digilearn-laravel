@@ -12,19 +12,30 @@ class VirtualClass extends Model
 
     protected $fillable = [
         'tutor_id',
+        'booking_id',
         'grade_level',
         'room_id',
+        'type',
         'is_active',
+        'is_locked',
         'topic',
         'start_time',
+        'started_at',
         'end_time',
-        'status', // Added status field for class lifecycle (e.g., scheduled, active, ended, cancelled)
+        'ended_at',
+        'status', // scheduled, active, ended, cancelled
+        'whiteboard_state',
+        'materials',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'is_locked' => 'boolean',
         'start_time' => 'datetime',
+        'started_at' => 'datetime',
         'end_time' => 'datetime',
+        'ended_at' => 'datetime',
+        'materials' => 'array',
     ];
 
     public function tutor()
@@ -32,9 +43,35 @@ class VirtualClass extends Model
         return $this->belongsTo(User::class, 'tutor_id');
     }
 
+    public function booking()
+    {
+        return $this->belongsTo(Booking::class, 'booking_id');
+    }
+
+    public function messages()
+    {
+        return $this->hasMany(ClassroomMessage::class, 'virtual_class_id')->orderBy('id');
+    }
+
+    public function participantLogs()
+    {
+        return $this->hasMany(ClassroomParticipant::class, 'virtual_class_id');
+    }
+
     public function participants()
     {
         return $this->hasMany(User::class, 'current_room_id', 'room_id');
+    }
+
+    public function isHost(User $user): bool
+    {
+        return (int) $this->tutor_id === (int) $user->id;
+    }
+
+    public function isEnded(): bool
+    {
+        return in_array($this->status, ['ended', 'cancelled'], true)
+            || ($this->ended_at !== null && !$this->is_active);
     }
 
     /**

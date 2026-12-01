@@ -10,6 +10,8 @@ use App\Models\Subject;
 use App\Models\Booking;
 use App\Models\Course;
 use App\Models\TutorAvailability;
+use App\Models\VirtualClass;
+use App\Services\ClassroomService;
 use App\Services\ImageOptimizerService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -299,7 +301,7 @@ class TutorController extends Controller
     /**
      * Profile settings page for tutors.
      */
-    public function profileSettings()
+    public function profileSettings(Request $request)
     {
         $user = Auth::user();
         $tutorProfile = $user->tutorProfile;
@@ -309,13 +311,21 @@ class TutorController extends Controller
         }
 
         $allSubjects = Subject::all();
-        $tutorSubjects = TutorSubject::where('user_id', $user->id)->pluck('hourly_rate', 'subject_id')->toArray();
+        $existingTutorSubjects = TutorSubject::where('user_id', $user->id)->get()->keyBy('subject_id');
+        $tutorSubjects = $existingTutorSubjects->map(fn ($item) => $item->hourly_rate)->toArray();
+        $tutorSubjectLevels = $existingTutorSubjects->map(fn ($item) => $item->education_level)->toArray();
 
-        return view('tutors.profile-settings', compact('user', 'tutorProfile', 'allSubjects', 'tutorSubjects'));
+        $allowedTabs = ['profile', 'subjects', 'payout'];
+        $activeTab = $request->query('tab', session('active_tab', 'profile'));
+        if (!in_array($activeTab, $allowedTabs, true)) {
+            $activeTab = 'profile';
+        }
+
+        return view('tutors.profile-settings', compact('user', 'tutorProfile', 'allSubjects', 'tutorSubjects', 'tutorSubjectLevels', 'activeTab'));
     }
 
     /**
-     * Update tutor profile settings.
+     * Update tutor profile settings (supports per-tab section updates or full-form fallback).
      */
     public function updateProfileSettings(Request $request)
     {
@@ -326,7 +336,12 @@ class TutorController extends Controller
             return redirect()->route('tutors.apply');
         }
 
-        $request->validate([
+        $section = $request->input('section');
+        if (!in_array($section, ['profile', 'subjects', 'payout'], true)) {
+            $section = null;
+        }
+
+        $profileRules = [
             'legal_name' => 'required|string|max:255',
             'tagline' => 'required|string|max:255',
             'bio' => 'required|string|max:1000',
@@ -335,6 +350,10 @@ class TutorController extends Controller
             'scheduling_preference' => 'required|in:in_app,external',
             'scheduling_link' => 'required_if:scheduling_preference,external|nullable|url',
             'communication_handle' => 'required|string|max:255',
+            'headshot_file' => 'nullable|image|mimes:jpeg,png,jpg|max:5120',
+        ];
+
+        $payoutRules = [
             'payout_method' => 'required|in:momo,bank',
             'payout_momo_network' => 'required_if:payout_method,momo|nullable|in:MTN,Telecel,AT',
             'payout_momo_number' => 'required_if:payout_method,momo|nullable|string|max:20',
@@ -342,54 +361,164 @@ class TutorController extends Controller
             'payout_bank_account_name' => 'required_if:payout_method,bank|nullable|string|max:255',
             'payout_bank_account_number' => 'required_if:payout_method,bank|nullable|string|max:50',
             'payout_bank_branch' => 'required_if:payout_method,bank|nullable|string|max:255',
-            'headshot_file' => 'nullable|image|mimes:jpeg,png,jpg|max:5120',
+        ];
+
+        $subjectRules = [
             'subjects' => 'nullable|array',
             'subjects.*' => 'exists:subjects,id',
             'rates' => 'nullable|array',
             'rates.*' => 'numeric|min:0',
-        ]);
-
-        $updateData = [
-            'legal_name' => $request->legal_name,
-            'tagline' => $request->tagline,
-            'bio' => $request->bio,
-            'qualifications' => $request->qualifications,
-            'intro_video_url' => $request->intro_video_url,
-            'scheduling_preference' => $request->scheduling_preference,
-            'scheduling_link' => $request->scheduling_preference === 'external' ? $request->scheduling_link : null,
-            'communication_handle' => $request->communication_handle,
-            'payout_method' => $request->payout_method,
-            'payout_momo_network' => $request->payout_momo_network,
-            'payout_momo_number' => $request->payout_momo_number,
-            'payout_bank_name' => $request->payout_bank_name,
-            'payout_bank_account_name' => $request->payout_bank_account_name,
-            'payout_bank_account_number' => $request->payout_bank_account_number,
-            'payout_bank_branch' => $request->payout_bank_branch,
+            'levels' => 'nullable|array',
+            'levels.*' => 'nullable|string|max:50',
         ];
 
-        if ($request->hasFile('headshot_file')) {
-            if ($tutorProfile->headshot_path && Storage::disk('public')->exists($tutorProfile->headshot_path)) {
-                Storage::disk('public')->delete($tutorProfile->headshot_path);
-            }
-            $updateData['headshot_path'] = app(ImageOptimizerService::class)->storeHeadshot($request->file('headshot_file'));
+        $rules = match ($section) {
+            'profile' => $profileRules,
+            'subjects' => $subjectRules,
+            'payout' => $payoutRules,
+            default => array_merge($profileRules, $payoutRules, $subjectRules),
+        };
+
+        try {
+            $request->validate($rules);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return redirect()->route('tutors.profile.settings', ['tab' => $section ?? 'profile'])
+                ->withErrors($e->validator)
+                ->withInput()
+                ->with('active_tab', $section ?? 'profile');
         }
 
-        $tutorProfile->update($updateData);
+        $updateData = [];
 
-        // Sync subjects and rates
-        if ($request->has('subjects')) {
+        if ($section === null || $section === 'profile') {
+            $updateData = array_merge($updateData, [
+                'legal_name' => $request->legal_name,
+                'tagline' => $request->tagline,
+                'bio' => $request->bio,
+                'qualifications' => $request->qualifications,
+                'intro_video_url' => $request->intro_video_url,
+                'scheduling_preference' => $request->scheduling_preference,
+                'scheduling_link' => $request->scheduling_preference === 'external' ? $request->scheduling_link : null,
+                'communication_handle' => $request->communication_handle,
+            ]);
+
+            if ($request->hasFile('headshot_file')) {
+                if ($tutorProfile->headshot_path && Storage::disk('public')->exists($tutorProfile->headshot_path)) {
+                    Storage::disk('public')->delete($tutorProfile->headshot_path);
+                }
+                $updateData['headshot_path'] = app(ImageOptimizerService::class)->storeHeadshot($request->file('headshot_file'));
+            }
+        }
+
+        if ($section === null || $section === 'payout') {
+            $updateData = array_merge($updateData, [
+                'payout_method' => $request->payout_method,
+                'payout_momo_network' => $request->payout_momo_network,
+                'payout_momo_number' => $request->payout_momo_number,
+                'payout_bank_name' => $request->payout_bank_name,
+                'payout_bank_account_name' => $request->payout_bank_account_name,
+                'payout_bank_account_number' => $request->payout_bank_account_number,
+                'payout_bank_branch' => $request->payout_bank_branch,
+            ]);
+        }
+
+        if (!empty($updateData)) {
+            $tutorProfile->update($updateData);
+        }
+
+        if ($section === 'subjects' || ($section === null && $request->has('subjects'))) {
             TutorSubject::where('user_id', $user->id)->delete();
-            foreach ($request->subjects as $subjectId) {
-                if (isset($request->rates[$subjectId])) {
+            foreach ($request->input('subjects', []) as $subjectId) {
+                $rate = $request->input("rates.{$subjectId}");
+                if ($rate !== null && $rate !== '') {
                     TutorSubject::create([
                         'user_id' => $user->id,
                         'subject_id' => $subjectId,
-                        'hourly_rate' => $request->rates[$subjectId],
+                        'hourly_rate' => $rate,
+                        'education_level' => $request->input("levels.{$subjectId}") ?: null,
                     ]);
                 }
             }
         }
 
-        return back()->with('success', 'Profile settings updated successfully.');
+        $targetTab = $section ?? 'profile';
+        $message = match ($section) {
+            'profile' => 'Profile updated.',
+            'subjects' => 'Subjects & rates updated.',
+            'payout' => 'Payout details updated.',
+            default => 'Profile settings updated successfully.',
+        };
+
+        return redirect()->route('tutors.profile.settings', ['tab' => $targetTab])
+            ->with('success', $message)
+            ->with('active_tab', $targetTab)
+            ->with('saved_section', $section ?? 'profile');
+    }
+
+    /**
+     * Tutor Live Classroom Hub: upcoming 1-on-1 booking rooms + instant room launcher.
+     */
+    public function classroomHub(ClassroomService $classroomService)
+    {
+        $user = Auth::user();
+        $tutorProfile = $user->tutorProfile;
+
+        if (!$tutorProfile) {
+            return redirect()->route('tutors.apply');
+        }
+
+        $upcomingBookings = Booking::with(['student', 'subject', 'virtualClass'])
+            ->where('tutor_id', $user->id)
+            ->whereIn('status', ['scheduled', 'confirmed', 'pending_scheduling'])
+            ->orderByRaw('start_time IS NULL, start_time ASC')
+            ->get();
+
+        // Ensure every in-app booking has a provisioned VirtualClass room
+        foreach ($upcomingBookings as $booking) {
+            if ($tutorProfile->scheduling_preference !== 'external' || $booking->isInternalClassroom() || $booking->start_time) {
+                $classroomService->provisionForBooking($booking);
+            }
+        }
+
+        $upcomingBookings->load('virtualClass');
+
+        $hostedRooms = VirtualClass::where('tutor_id', $user->id)
+            ->whereNull('booking_id')
+            ->whereIn('status', ['scheduled', 'active'])
+            ->where('is_active', true)
+            ->latest('created_at')
+            ->take(10)
+            ->get();
+
+        return view('tutors.classroom-hub', compact(
+            'user',
+            'tutorProfile',
+            'upcomingBookings',
+            'hostedRooms'
+        ));
+    }
+
+    /**
+     * Create and launch a real instant VirtualClass room for a tutor.
+     */
+    public function startInstantClassroom(Request $request, ClassroomService $classroomService)
+    {
+        $user = Auth::user();
+        if (!$user->tutorProfile && !$user->is_superuser) {
+            abort(403, 'Only tutors can launch a classroom.');
+        }
+
+        $validated = $request->validate([
+            'topic' => 'nullable|string|max:150',
+            'grade_level' => 'nullable|string|max:50',
+        ]);
+
+        $virtualClass = $classroomService->createInstantRoom(
+            $user,
+            $validated['topic'] ?? null,
+            $validated['grade_level'] ?? null
+        );
+
+        return redirect()->route('dashboard.classroom.show', ['roomId' => $virtualClass->room_id]);
     }
 }
