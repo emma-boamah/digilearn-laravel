@@ -87,6 +87,8 @@ class TutorDashboardTest extends TestCase
 
     public function test_tutor_can_access_profile_settings()
     {
+        $this->tutorUser->update(['google_avatar' => 'https://example.com/google-avatar.jpg']);
+
         $response = $this->actingAs($this->tutorUser)
             ->get(route('tutors.profile.settings'));
 
@@ -94,6 +96,9 @@ class TutorDashboardTest extends TestCase
         $response->assertSee('Public Profile');
         $response->assertSee('Subjects &amp; Rates', false);
         $response->assertSee('Payout Details');
+        $response->assertSee('profileAvatarPreview');
+        $response->assertSee('headshot_file');
+        $response->assertSee('https://example.com/google-avatar.jpg');
     }
 
     public function test_tutor_can_save_each_profile_tab_independently()

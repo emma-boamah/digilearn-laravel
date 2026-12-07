@@ -5,16 +5,16 @@
 @endsection
 
 @section('filter-bar')
-    <div style="flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0;">
-        <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-main);">Content Studio & Marketplace Portfolio</h2>
-        <a href="{{ route('tutors.content.course.create') }}" style="background: var(--secondary-blue); color: white; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.85rem;">
-            <i class="fa-solid fa-plus" style="margin-right: 0.35rem;"></i> Create New Course
+    <div class="tutor-filter-header">
+        <h2 class="tutor-filter-header-title" style="color: var(--text-main);">Content Studio & Marketplace Portfolio</h2>
+        <a href="{{ route('tutors.content.course.create') }}" style="display: inline-flex; align-items: center; gap: 0.35rem; background: var(--secondary-blue); color: white; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.85rem;">
+            <i class="fa-solid fa-plus"></i> Create New Course
         </a>
     </div>
 @endsection
 
 @section('content')
-    <div style="padding: 2rem; max-width: 1200px; margin: 0 auto;">
+    <div class="tutor-page-container">
         @if(session('success'))
             <div style="background-color: #d1fae5; color: #065f46; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; border: 1px solid #a7f3d0;">
                 <i class="fa-solid fa-circle-check" style="margin-right: 0.5rem;"></i> {{ session('success') }}
@@ -22,7 +22,7 @@
         @endif
 
         <!-- Content Stats Overview -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
             <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.25rem; box-shadow: var(--shadow-sm); display: flex; align-items: center; justify-content: space-between;">
                 <div>
                     <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Published Courses</span>
@@ -67,7 +67,7 @@
         <!-- Course Cards Grid -->
         <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 1rem;">My Courses</h3>
         @if(isset($courses) && count($courses) > 0)
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
                 @foreach($courses as $course)
                     <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
@@ -121,9 +121,9 @@
         @endif
 
         <!-- Quick Asset Upload Modals / Forms -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+        <div class="tutor-grid-2">
             <!-- Upload Video Form -->
-            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.5rem; box-shadow: var(--shadow-sm);">
+            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: clamp(1rem, 3vw, 1.5rem); box-shadow: var(--shadow-sm); min-width: 0;">
                 <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
                     <i class="fa-solid fa-cloud-arrow-up" style="color: var(--secondary-blue); margin-right: 0.35rem;"></i> Add Video Lesson (Vimeo / YouTube)
                 </h4>
@@ -137,7 +137,7 @@
                         <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">YouTube or Vimeo URL</label>
                         <input type="url" name="video_url" placeholder="https://www.youtube.com/watch?v=... or https://vimeo.com/..." style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main);">
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+                    <div class="tutor-grid-2" style="gap: 0.75rem; margin-bottom: 1rem;">
                         <div>
                             <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">Grade Level</label>
                             <input type="text" name="grade_level" value="JHS 1" required style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main);">
@@ -154,7 +154,7 @@
             </div>
 
             <!-- Upload Document Form -->
-            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.5rem; box-shadow: var(--shadow-sm);">
+            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: clamp(1rem, 3vw, 1.5rem); box-shadow: var(--shadow-sm); min-width: 0;">
                 <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
                     <i class="fa-solid fa-file-arrow-up" style="color: #10b981; margin-right: 0.35rem;"></i> Upload Document Resource (PDF / DOC)
                 </h4>

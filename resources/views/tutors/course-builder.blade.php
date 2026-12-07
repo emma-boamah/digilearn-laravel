@@ -5,13 +5,13 @@
 @endsection
 
 @section('filter-bar')
-    <div style="flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0;">
-        <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-main);">Course Curriculum Builder</h2>
+    <div class="tutor-filter-header">
+        <h2 class="tutor-filter-header-title" style="color: var(--text-main);">Course Curriculum Builder</h2>
     </div>
 @endsection
 
 @section('content')
-    <div style="padding: 2rem; max-width: 1000px; margin: 0 auto;">
+    <div class="tutor-page-container" style="max-width: 1000px;">
         @if($errors->any())
             <div style="background-color: #fee2e2; color: #991b1b; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; border: 1px solid #fca5a5;">
                 <ul style="margin: 0; padding-left: 1.25rem;">
@@ -26,7 +26,7 @@
             @csrf
 
             <!-- Step 1: Course Info -->
-            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); padding: 1.5rem; margin-bottom: 2rem;">
+            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); padding: clamp(1rem, 3vw, 1.5rem); margin-bottom: 2rem;">
                 <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
                     Step 1: Course Overview & Pricing
                 </h3>
@@ -41,7 +41,7 @@
                     <textarea name="description" rows="4" style="width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main); font-family: inherit;">{{ old('description') }}</textarea>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem;">
+                <div class="tutor-grid-3" style="margin-bottom: 1.25rem;">
                     <div>
                         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.35rem;">Subject</label>
                         <select name="subject" required style="width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main);">
@@ -66,7 +66,7 @@
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+                <div class="tutor-grid-2">
                     <div>
                         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.35rem;">Course Thumbnail Image</label>
                         <input type="file" name="thumbnail" accept="image/*" style="width: 100%; padding: 0.45rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main);">
@@ -83,7 +83,7 @@
             </div>
 
             <!-- Step 2: Content Selection -->
-            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); padding: 1.5rem; margin-bottom: 2rem;">
+            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); padding: clamp(1rem, 3vw, 1.5rem); margin-bottom: 2rem;">
                 <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
                     Step 2: Attach Video Lessons, Documents & Quizzes
                 </h3>

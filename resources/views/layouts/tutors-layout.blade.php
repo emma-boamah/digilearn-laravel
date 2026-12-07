@@ -1752,6 +1752,100 @@
             background-color: var(--secondary-blue-hover);
         }
 
+        /* Shared Responsive Utilities for Tutor Views */
+        .tutor-page-container {
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .tutor-page-container--wide {
+            max-width: 1300px;
+        }
+
+        .tutor-filter-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .tutor-filter-header-title {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--gray-900);
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .tutor-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1.5rem;
+        }
+
+        .tutor-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1.25rem;
+        }
+
+        .tutor-grid-sidebar {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+            gap: 1.5rem;
+        }
+
+        .tutor-grid-sidebar-left {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+            gap: 1.5rem;
+        }
+
+        .tutor-tab-strip {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+
+        .tutor-tab-strip::-webkit-scrollbar {
+            display: none;
+        }
+
+        .tutor-tab-strip > * {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .tutor-table-scroll {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @media (max-width: 1024px) {
+            .tutor-grid-3 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .tutor-grid-sidebar,
+            .tutor-grid-sidebar-left {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
         /* Mobile Layout Reset - Fix left gap issue */
         @media (max-width: 768px) {
 
@@ -1777,12 +1871,29 @@
 
             }
 
-            button,
-            a,
-            input {
+            button:not(.tutor-compact-btn),
+            input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+            select {
                 min-height: 44px;
                 /* Apple's recommended touch target */
-                min-width: 44px;
+            }
+
+            .tutor-compact-btn {
+                min-height: 28px !important;
+                min-width: 28px !important;
+            }
+
+            input[type="checkbox"],
+            input[type="radio"] {
+                min-width: 18px;
+                min-height: 18px;
+            }
+
+            /* Prevent iOS Safari automatic zoom when focusing form controls */
+            input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+            select,
+            textarea {
+                font-size: 16px !important;
             }
 
             .top-header {
@@ -1796,6 +1907,8 @@
                 width: 100vw !important;
                 max-width: 100vw !important;
                 margin-left: 0 !important;
+                padding-bottom: calc(1.5rem + var(--safe-area-inset-bottom)) !important;
+                height: calc(100dvh - ({{ $mainContentTopOffset }} + var(--safe-area-inset-top))) !important;
             }
 
             .filter-bar {
@@ -1811,6 +1924,33 @@
                 backdrop-filter: none !important;
                 -webkit-backdrop-filter: none !important;
                 top: calc(60px + var(--safe-area-inset-top)) !important;
+            }
+
+            .tutor-page-container {
+                padding: 1rem;
+            }
+
+            .tutor-filter-header-title {
+                font-size: 1rem !important;
+            }
+
+            .tutor-filter-header > a,
+            .tutor-filter-header > button,
+            .tutor-filter-header > span,
+            .tutor-filter-badge {
+                flex-shrink: 0;
+                white-space: nowrap;
+                min-height: 36px;
+                font-size: 0.8rem !important;
+                padding: 0.35rem 0.75rem !important;
+            }
+
+            .tutor-grid-2,
+            .tutor-grid-3,
+            .tutor-grid-sidebar,
+            .tutor-grid-sidebar-left {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 1rem;
             }
 
             .current-level-display {
