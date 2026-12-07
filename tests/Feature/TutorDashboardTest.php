@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Models\TutorProfile;
 use App\Models\PlatformSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class TutorDashboardTest extends TestCase
@@ -151,5 +153,83 @@ class TutorDashboardTest extends TestCase
             ->assertRedirect(route('tutors.profile.settings', ['tab' => 'payout']));
 
         $this->assertEquals('0244123456', $this->tutorUser->tutorProfile->fresh()->payout_momo_number);
+    }
+
+    public function test_signup_avatar_is_unified_across_tutor_pages()
+    {
+        $this->tutorUser->update([
+            'google_avatar' => 'https://example.com/signup-photo.jpg',
+        ]);
+
+        // Even if an older headshot exists on tutor_profiles, public/settings views follow unified user avatar
+        $this->tutorUser->tutorProfile->update([
+            'headshot_path' => 'tutors/headshots/legacy-different.webp',
+        ]);
+
+        $settingsResponse = $this->actingAs($this->tutorUser)->get(route('tutors.profile.settings'));
+        $settingsResponse->assertStatus(200);
+        $settingsResponse->assertSee('https://example.com/signup-photo.jpg');
+        $settingsResponse->assertDontSee('legacy-different.webp');
+
+        $showResponse = $this->actingAs($this->tutorUser)->get(route('tutors.show', $this->tutorUser->id));
+        $showResponse->assertStatus(200);
+        $showResponse->assertSee('https://example.com/signup-photo.jpg');
+        $showResponse->assertDontSee('/document/headshot');
+
+        $indexResponse = $this->actingAs($this->tutorUser)->get(route('tutors.index'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('https://example.com/signup-photo.jpg');
+        $indexResponse->assertDontSee('legacy-different.webp');
+    }
+
+    public function test_photo_uploads_stay_synchronized_between_tutor_and_account_profiles()
+    {
+        Storage::fake('public');
+
+        // 1. Uploading headshot via tutor profile settings updates both tutor_profiles.headshot_path and users.avatar
+        $tutorUpload = UploadedFile::fake()->image('tutor-portrait.png', 300, 300);
+
+        $this->actingAs($this->tutorUser)
+            ->put(route('tutors.profile.settings.update'), [
+                'section' => 'profile',
+                'legal_name' => 'Test Tutor',
+                'tagline' => 'Physics & Math',
+                'bio' => 'Detailed bio.',
+                'qualifications' => 'BSc Education',
+                'scheduling_preference' => 'in_app',
+                'communication_handle' => 'tutor.handle',
+                'headshot_file' => $tutorUpload,
+            ])
+            ->assertRedirect(route('tutors.profile.settings', ['tab' => 'profile']));
+
+        $this->tutorUser->refresh();
+        $firstSyncedPath = $this->tutorUser->avatar;
+
+        $this->assertNotEmpty($firstSyncedPath);
+        $this->assertStringStartsWith('avatars/', $firstSyncedPath);
+        $this->assertEquals($firstSyncedPath, $this->tutorUser->tutorProfile->fresh()->headshot_path);
+        Storage::disk('public')->assertExists($firstSyncedPath);
+
+        // 2. Updating avatar via account profile updates both users.avatar and tutor_profiles.headshot_path
+        $accountUpload = UploadedFile::fake()->image('account-portrait.png', 300, 300);
+
+        $this->actingAs($this->tutorUser)
+            ->put(route('profile.update'), [
+                'first_name' => 'Test',
+                'last_name' => 'Tutor',
+                'email' => $this->tutorUser->email,
+                'country' => 'Ghana',
+                'preferred_language' => 'en',
+                'avatar' => $accountUpload,
+            ])
+            ->assertRedirect();
+
+        $this->tutorUser->refresh();
+        $secondSyncedPath = $this->tutorUser->avatar;
+
+        $this->assertNotEmpty($secondSyncedPath);
+        $this->assertNotEquals($firstSyncedPath, $secondSyncedPath);
+        $this->assertEquals($secondSyncedPath, $this->tutorUser->tutorProfile->fresh()->headshot_path);
+        Storage::disk('public')->assertExists($secondSyncedPath);
     }
 }

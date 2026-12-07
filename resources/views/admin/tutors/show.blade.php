@@ -46,8 +46,12 @@
                 <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 border-b border-gray-100 dark:border-gray-700 pb-3">Profile & Bio</h3>
                 
                 <div class="flex items-start gap-4 mb-6">
-                    @if($tutorProfile->headshot_path)
-                        <img src="{{ asset('storage/' . $tutorProfile->headshot_path) }}" alt="Headshot" class="w-20 h-20 rounded-xl object-cover border border-gray-200 dark:border-gray-700 shadow-sm">
+                    @php
+                        $adminHeaderAvatar = $tutorProfile->user?->custom_avatar_url
+                            ?: ($tutorProfile->headshot_path ? (preg_match('/^https?:\/\//', $tutorProfile->headshot_path) ? $tutorProfile->headshot_path : asset('storage/' . ltrim($tutorProfile->headshot_path, '/'))) : null);
+                    @endphp
+                    @if($adminHeaderAvatar)
+                        <img src="{{ $adminHeaderAvatar }}" alt="Headshot" class="w-20 h-20 rounded-xl object-cover border border-gray-200 dark:border-gray-700 shadow-sm">
                     @else
                         <div class="w-20 h-20 rounded-xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-2xl">
                             {{ strtoupper(substr($tutorProfile->user->name ?? 'T', 0, 1)) }}

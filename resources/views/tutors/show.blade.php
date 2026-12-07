@@ -966,10 +966,11 @@
                 <div class="profile-card">
                     <!-- 1. Header with Avatar & Details -->
                     <div class="hero-banner">
-                        @if($tutor->tutorProfile && $tutor->tutorProfile->headshot_path)
-                            <img src="{{ route('admin.tutors.document', ['id' => $tutor->tutorProfile->id, 'type' => 'headshot']) }}" alt="{{ $tutor->name }}" class="tutor-avatar-circle">
-                        @elseif($tutor->avatar)
-                            <img src="{{ asset('storage/' . $tutor->avatar) }}" alt="{{ $tutor->name }}" class="tutor-avatar-circle">
+                        @php
+                            $tutorPhotoUrl = $tutor->custom_avatar_url;
+                        @endphp
+                        @if($tutorPhotoUrl)
+                            <img src="{{ $tutorPhotoUrl }}" alt="{{ $tutor->name }}" class="tutor-avatar-circle">
                         @else
                             <div class="avatar-placeholder">
                                 {{ strtoupper(substr($tutor->name, 0, 1)) }}

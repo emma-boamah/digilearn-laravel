@@ -159,7 +159,7 @@ class TutorController extends Controller
         $totalWeight = 6;
         if (!empty($tutorProfile->bio)) $completenessScore++;
         if (!empty($tutorProfile->tagline)) $completenessScore++;
-        if (!empty($tutorProfile->headshot_path)) $completenessScore++;
+        if (!empty($tutorProfile->headshot_path) || !empty($user->avatar) || !empty($user->google_avatar)) $completenessScore++;
         if (!empty($tutorProfile->intro_video_url)) $completenessScore++;
         if (!empty($tutorProfile->scheduling_link)) $completenessScore++;
         if (!empty($tutorProfile->payout_method)) $completenessScore++;
@@ -184,15 +184,48 @@ class TutorController extends Controller
     }
 
     /**
+     * Store an uploaded tutor/profile photo in public avatars storage and sync it to user & tutor profile.
+     */
+    protected function storeSyncedAvatar(User $user, ?TutorProfile $tutorProfile, \Illuminate\Http\UploadedFile $file): string
+    {
+        $newPath = app(ImageOptimizerService::class)->storeAvatar($file);
+
+        $pathsToDelete = array_unique(array_filter([
+            $tutorProfile?->headshot_path,
+            $user->avatar,
+        ]));
+
+        foreach ($pathsToDelete as $oldPath) {
+            if (
+                $oldPath !== $newPath
+                && !preg_match('/^https?:\/\//', $oldPath)
+                && Storage::disk('public')->exists($oldPath)
+            ) {
+                Storage::disk('public')->delete($oldPath);
+            }
+        }
+
+        $user->forceFill([
+            'avatar' => $newPath,
+            'google_avatar' => null,
+        ])->save();
+
+        return $newPath;
+    }
+
+    /**
      * Store a newly created tutor application.
      */
     public function storeApplication(Request $request)
     {
+        $user = Auth::user();
+        $hasExistingAvatar = !empty($user?->avatar) || !empty($user?->google_avatar);
+
         $request->validate([
             'legal_name' => 'required|string|max:255',
             'tagline' => 'required|string|max:255',
             'bio' => 'required|string|max:1000',
-            'headshot_file' => 'required|image|mimes:jpeg,png,jpg|max:5120',
+            'headshot_file' => ($hasExistingAvatar ? 'nullable' : 'required') . '|image|mimes:jpeg,png,jpg,webp|max:5120',
             'id_type' => 'required|in:national_id,drivers_license,passport',
             'id_document_file' => 'required|mimes:pdf,jpeg,png,jpg|max:10240',
             'id_document_back_file' => 'required_if:id_type,national_id,drivers_license|nullable|mimes:pdf,jpeg,png,jpg|max:10240',
@@ -215,14 +248,16 @@ class TutorController extends Controller
             'rates.*' => 'numeric|min:0',
         ]);
 
-        $user = Auth::user();
-
         if ($user->tutorProfile) {
             return back()->with('error', 'You already have a tutor profile.');
         }
 
-        // Handle file uploads
-        $headshotPath = app(ImageOptimizerService::class)->storeHeadshot($request->file('headshot_file'));
+        // Handle file uploads (reuse user's platform avatar unless replaced)
+        if ($request->hasFile('headshot_file')) {
+            $headshotPath = $this->storeSyncedAvatar($user, null, $request->file('headshot_file'));
+        } else {
+            $headshotPath = $user->avatar ?: $user->google_avatar;
+        }
         $idDocumentPath = $request->file('id_document_file')->store('tutors/id_documents', 'local');
         
         $idDocumentBackPath = null;
@@ -350,7 +385,7 @@ class TutorController extends Controller
             'scheduling_preference' => 'required|in:in_app,external',
             'scheduling_link' => 'required_if:scheduling_preference,external|nullable|url',
             'communication_handle' => 'required|string|max:255',
-            'headshot_file' => 'nullable|image|mimes:jpeg,png,jpg|max:5120',
+            'headshot_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ];
 
         $payoutRules = [
@@ -403,10 +438,7 @@ class TutorController extends Controller
             ]);
 
             if ($request->hasFile('headshot_file')) {
-                if ($tutorProfile->headshot_path && Storage::disk('public')->exists($tutorProfile->headshot_path)) {
-                    Storage::disk('public')->delete($tutorProfile->headshot_path);
-                }
-                $updateData['headshot_path'] = app(ImageOptimizerService::class)->storeHeadshot($request->file('headshot_file'));
+                $updateData['headshot_path'] = $this->storeSyncedAvatar($user, $tutorProfile, $request->file('headshot_file'));
             }
         }
 

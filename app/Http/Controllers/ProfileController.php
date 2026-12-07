@@ -393,6 +393,20 @@ class ProfileController extends Controller
             // Update user
             $updateResult = $user->update($validated);
 
+            // Sync updated platform avatar to tutor profile headshot if present
+            if ($avatarUpdated && $user->tutorProfile) {
+                $oldHeadshot = $user->tutorProfile->headshot_path;
+                if (
+                    $oldHeadshot
+                    && $oldHeadshot !== $avatarPath
+                    && !preg_match('/^https?:\/\//', $oldHeadshot)
+                    && Storage::disk('public')->exists($oldHeadshot)
+                ) {
+                    Storage::disk('public')->delete($oldHeadshot);
+                }
+                $user->tutorProfile->update(['headshot_path' => $avatarPath]);
+            }
+
             // Verify avatar was saved to database if it was updated
             if ($avatarUpdated) {
                 $user->refresh(); // Refresh the model from database

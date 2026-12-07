@@ -401,9 +401,7 @@
                 <div class="tutors-grid">
                     @foreach($tutors as $tutor)
                         @php
-                            $coverImage = $tutor->tutorProfile->headshot_path 
-                                ? asset('storage/' . $tutor->tutorProfile->headshot_path) 
-                                : ($tutor->avatar ? asset('storage/' . $tutor->avatar) : asset('images/personalized.jpeg'));
+                            $coverImage = $tutor->custom_avatar_url ?: asset('images/personalized.jpeg');
                             $minRate = $tutor->tutorSubjects->min('hourly_rate') ?? 0;
                             
                             // Rating calculations
