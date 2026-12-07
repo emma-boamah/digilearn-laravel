@@ -355,6 +355,71 @@
     .subject-card:hover {
         border-color: var(--gray-300);
     }
+    .subject-card.is-primary {
+        border-color: rgba(38, 119, 184, 0.55);
+        box-shadow: 0 0 0 1px rgba(38, 119, 184, 0.2);
+    }
+
+    .subject-primary-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        width: 100%;
+        padding: 0.38rem 0.65rem;
+        border-radius: 7px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px dashed var(--gray-300);
+        background: var(--bg-surface);
+        color: var(--text-muted);
+        transition: all 0.15s ease;
+    }
+    .subject-primary-btn:hover {
+        border-color: var(--secondary-blue);
+        color: var(--secondary-blue);
+    }
+    .subject-card.is-primary .subject-primary-btn {
+        border-style: solid;
+        border-color: rgba(38, 119, 184, 0.45);
+        background: rgba(38, 119, 184, 0.12);
+        color: var(--secondary-blue);
+    }
+    [data-theme="dark"] .subject-card.is-primary .subject-primary-btn {
+        border-color: rgba(96, 165, 250, 0.45);
+        background: rgba(59, 130, 246, 0.2);
+        color: #60a5fa;
+    }
+
+    .primary-subject-callout {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        padding: 0.78rem 0.95rem;
+        margin-bottom: 1rem;
+        border-radius: 10px;
+        border: 1px solid rgba(38, 119, 184, 0.22);
+        background: rgba(38, 119, 184, 0.06);
+        font-size: 0.82rem;
+        line-height: 1.45;
+        color: var(--text-main);
+    }
+    .primary-subject-callout i {
+        color: var(--secondary-blue);
+        margin-top: 0.15rem;
+        flex-shrink: 0;
+    }
+    .primary-subject-callout-muted {
+        color: var(--text-muted);
+    }
+    [data-theme="dark"] .primary-subject-callout {
+        background: rgba(59, 130, 246, 0.12);
+        border-color: rgba(96, 165, 250, 0.28);
+    }
+    [data-theme="dark"] .primary-subject-callout i {
+        color: #60a5fa;
+    }
 
     .subject-card-head {
         display: flex;
@@ -554,6 +619,10 @@
 @php
     $selectedSubjectIds = old('subjects', array_keys($tutorSubjects));
     $selectedSubjectIds = array_map('intval', is_array($selectedSubjectIds) ? $selectedSubjectIds : []);
+    $selectedPrimarySubjectId = (int) old('primary_subject_id', $primarySubjectId ?? ($selectedSubjectIds[0] ?? 0));
+    if (!in_array($selectedPrimarySubjectId, $selectedSubjectIds, true)) {
+        $selectedPrimarySubjectId = (int) ($selectedSubjectIds[0] ?? 0);
+    }
     $savedSection = session('saved_section');
     $educationLevelOptions = [
         'All Levels',
@@ -713,7 +782,6 @@
                         <h3 class="profile-card-title">
                             <i class="fa-solid fa-book-open" style="color: var(--secondary-blue);"></i> Subjects &amp; Rates (GHS)
                         </h3>
-                        <p class="profile-card-subtitle">Manage the subjects you teach and set your hourly rates.</p>
                     </div>
                     <button type="button" id="toggleAddSubjectBtn" class="btn-outline-blue">
                         <i class="fa-solid fa-plus"></i> Add Subject
@@ -742,24 +810,40 @@
                     </div>
                 </div>
 
+                <!-- Primary Subject Guidance Callout -->
+                <div class="primary-subject-callout" id="primarySubjectCallout" style="{{ count($selectedSubjectIds) > 0 ? '' : 'display: none;' }}">
+                    <i class="fa-solid fa-star"></i>
+                    <div>
+                        <strong>What does Primary Subject mean?</strong>
+                        <span class="primary-subject-callout-muted">Your <strong>Primary Subject</strong> and its hourly rate are highlighted on your <strong>Find Tutors</strong> marketplace card so students quickly see your main specialty. All other subjects you add remain visible and bookable on your full profile.</span>
+                    </div>
+                </div>
+
                 <!-- Selected Subjects Grid -->
                 <div id="selectedSubjectsGrid" class="subjects-grid">
                     @foreach($allSubjects as $subject)
                         @php
                             $isSelected = in_array((int) $subject->id, $selectedSubjectIds, true);
+                            $isPrimary = $isSelected && ((int) $subject->id === $selectedPrimarySubjectId);
                             $rate = old("rates.{$subject->id}", $tutorSubjects[$subject->id] ?? 50.00);
                             $level = old("levels.{$subject->id}", $tutorSubjectLevels[$subject->id] ?? 'All Levels');
                         @endphp
-                        <div class="subject-card" data-selected-card="{{ $subject->id }}" data-card-title="{{ $subject->name }}" style="{{ $isSelected ? '' : 'display: none;' }}">
+                        <div class="subject-card {{ $isPrimary ? 'is-primary' : '' }}" data-selected-card="{{ $subject->id }}" data-card-title="{{ $subject->name }}" style="{{ $isSelected ? '' : 'display: none;' }}">
                             <input type="checkbox"
                                 name="subjects[]"
                                 value="{{ $subject->id }}"
                                 data-subject-checkbox="{{ $subject->id }}"
                                 @checked($isSelected)
                                 style="display: none;">
+                            <input type="radio"
+                                name="primary_subject_id"
+                                value="{{ $subject->id }}"
+                                data-primary-radio="{{ $subject->id }}"
+                                @checked($isPrimary)
+                                style="display: none;">
                             <div class="subject-card-head">
                                 <span class="subject-name">{{ $subject->name }}</span>
-                                <button type="button" class="subject-remove-btn" data-remove-subject="{{ $subject->id }}" title="Remove subject">
+                                <button type="button" class="subject-remove-btn tutor-compact-btn" data-remove-subject="{{ $subject->id }}" title="Remove subject">
                                     <i class="fa-regular fa-trash-can"></i>
                                 </button>
                             </div>
@@ -773,6 +857,13 @@
                                     <option value="{{ $opt }}" @selected($level === $opt)>{{ $opt }}</option>
                                 @endforeach
                             </select>
+                            <button type="button"
+                                    class="subject-primary-btn tutor-compact-btn"
+                                    data-set-primary="{{ $subject->id }}"
+                                    title="Feature this subject on your Find Tutors marketplace card">
+                                <i class="fa-solid fa-star"></i>
+                                <span data-primary-label="{{ $subject->id }}">{{ $isPrimary ? 'Primary Subject' : 'Set as Primary' }}</span>
+                            </button>
                         </div>
                     @endforeach
                 </div>
@@ -984,6 +1075,7 @@
         const searchInput = document.getElementById('subjectSearchInput');
         const countBadge = document.getElementById('selectedSubjectsCount');
         const emptyBox = document.getElementById('emptySubjectsBox');
+        const primaryCallout = document.getElementById('primarySubjectCallout');
         const noMoreMsg = document.getElementById('noMoreSubjectsMsg');
         const undoToast = document.getElementById('undoSubjectToast');
         const undoToastLabel = document.getElementById('undoToastLabel');
@@ -995,6 +1087,7 @@
             const checkedCount = document.querySelectorAll('[data-subject-checkbox]:checked').length;
             if (countBadge) countBadge.textContent = checkedCount;
             if (emptyBox) emptyBox.style.display = checkedCount === 0 ? '' : 'none';
+            if (primaryCallout) primaryCallout.style.display = checkedCount === 0 ? 'none' : 'flex';
 
             const filterTerm = (searchInput?.value || '').trim().toLowerCase();
             let visiblePoolCount = 0;
@@ -1013,11 +1106,43 @@
             }
         }
 
+        function setPrimarySubject(id, markDirty = true) {
+            document.querySelectorAll('[data-selected-card]').forEach((card) => {
+                const cardId = card.dataset.selectedCard;
+                const radio = card.querySelector(`[data-primary-radio="${cardId}"]`);
+                const label = card.querySelector(`[data-primary-label="${cardId}"]`);
+                const isTarget = String(cardId) === String(id);
+                card.classList.toggle('is-primary', isTarget);
+                if (radio) radio.checked = isTarget;
+                if (label) label.textContent = isTarget ? 'Primary Subject' : 'Set as Primary';
+            });
+            if (markDirty) {
+                setSectionDirty('subjects', true);
+            }
+        }
+
+        function ensureValidPrimarySubject(markDirty = false) {
+            const selectedCheckboxes = Array.from(document.querySelectorAll('[data-subject-checkbox]:checked'));
+            if (selectedCheckboxes.length === 0) {
+                document.querySelectorAll('[data-primary-radio]').forEach((radio) => { radio.checked = false; });
+                document.querySelectorAll('[data-selected-card]').forEach((card) => card.classList.remove('is-primary'));
+                return;
+            }
+            const hasActivePrimary = selectedCheckboxes.some((cb) => {
+                const radio = document.querySelector(`[data-primary-radio="${cb.value}"]`);
+                return radio && radio.checked;
+            });
+            if (!hasActivePrimary) {
+                setPrimarySubject(selectedCheckboxes[0].value, markDirty);
+            }
+        }
+
         function addSubjectById(id) {
             const checkbox = document.querySelector(`[data-subject-checkbox="${id}"]`);
             const card = document.querySelector(`[data-selected-card="${id}"]`);
             if (checkbox) checkbox.checked = true;
             if (card) card.style.display = 'flex';
+            ensureValidPrimarySubject(false);
             setSectionDirty('subjects', true);
             refreshSubjectCounts();
         }
@@ -1068,20 +1193,31 @@
             btn.addEventListener('click', () => addSubjectById(btn.dataset.pickSubject));
         });
 
+        document.querySelectorAll('[data-set-primary]').forEach((btn) => {
+            btn.addEventListener('click', () => setPrimarySubject(btn.dataset.setPrimary, true));
+        });
+
         document.querySelectorAll('[data-remove-subject]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const id = btn.dataset.removeSubject;
                 const checkbox = document.querySelector(`[data-subject-checkbox="${id}"]`);
+                const radio = document.querySelector(`[data-primary-radio="${id}"]`);
                 const card = document.querySelector(`[data-selected-card="${id}"]`);
                 const title = card?.dataset.cardTitle || 'subject';
                 if (checkbox) checkbox.checked = false;
-                if (card) card.style.display = 'none';
+                if (radio) radio.checked = false;
+                if (card) {
+                    card.classList.remove('is-primary');
+                    card.style.display = 'none';
+                }
+                ensureValidPrimarySubject(false);
                 setSectionDirty('subjects', true);
                 refreshSubjectCounts();
                 showUndoToast(id, title);
             });
         });
 
+        ensureValidPrimarySubject(false);
         refreshSubjectCounts();
 
         // 6. Avatar fallback & instant upload preview

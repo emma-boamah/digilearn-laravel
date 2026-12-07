@@ -232,4 +232,125 @@ class TutorDashboardTest extends TestCase
         $this->assertEquals($secondSyncedPath, $this->tutorUser->tutorProfile->fresh()->headshot_path);
         Storage::disk('public')->assertExists($secondSyncedPath);
     }
+
+    public function test_tutor_index_card_uses_youtube_intro_thumbnail_and_embed_when_configured()
+    {
+        $this->tutorUser->update([
+            'google_avatar' => 'https://example.com/tutor-avatar.jpg',
+        ]);
+
+        // Test without intro video first: falls back to unified avatar cover with no Watch Intro overlay
+        $noVideoIndex = $this->actingAs($this->tutorUser)->get(route('tutors.index'));
+        $noVideoIndex->assertStatus(200);
+        $noVideoIndex->assertSee('https://example.com/tutor-avatar.jpg');
+        $noVideoIndex->assertDontSee('data-youtube-id=', false);
+
+        // Set a YouTube Shorts / watch URL
+        $this->tutorUser->tutorProfile->update([
+            'intro_video_url' => 'https://www.youtube.com/shorts/dQw4w9WgXcQ?si=testparam',
+        ]);
+
+        $profile = $this->tutorUser->tutorProfile->fresh();
+        $this->assertEquals('dQw4w9WgXcQ', $profile->intro_youtube_id);
+        $this->assertEquals('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg', $profile->intro_video_thumbnail_url);
+        $this->assertEquals('https://www.youtube.com/embed/dQw4w9WgXcQ', $profile->intro_video_embed_url);
+
+        $indexResponse = $this->actingAs($this->tutorUser)->get(route('tutors.index'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+        $indexResponse->assertSee('data-youtube-id="dQw4w9WgXcQ"', false);
+        $indexResponse->assertSee('data-fallback-cover="https://example.com/tutor-avatar.jpg"', false);
+
+        $showResponse = $this->actingAs($this->tutorUser)->get(route('tutors.show', $this->tutorUser->id));
+        $showResponse->assertStatus(200);
+        $showResponse->assertSee('https://www.youtube.com/embed/dQw4w9WgXcQ');
+    }
+
+    public function test_tutor_can_choose_primary_subject_and_index_card_displays_it()
+    {
+        $math = \App\Models\Subject::create([
+            'name' => 'Core Mathematics',
+            'slug' => 'core-mathematics',
+        ]);
+        $physics = \App\Models\Subject::create([
+            'name' => 'Physics',
+            'slug' => 'physics',
+        ]);
+
+        // Save two subjects with Physics marked as primary
+        $this->actingAs($this->tutorUser)
+            ->put(route('tutors.profile.settings.update'), [
+                'section' => 'subjects',
+                'subjects' => [$math->id, $physics->id],
+                'primary_subject_id' => $physics->id,
+                'rates' => [
+                    $math->id => 45.00,
+                    $physics->id => 80.00,
+                ],
+                'levels' => [
+                    $math->id => 'JHS',
+                    $physics->id => 'SHS 1–3',
+                ],
+            ])
+            ->assertRedirect(route('tutors.profile.settings', ['tab' => 'subjects']));
+
+        $this->assertDatabaseHas('tutor_subjects', [
+            'user_id' => $this->tutorUser->id,
+            'subject_id' => $math->id,
+            'is_primary' => false,
+        ]);
+        $this->assertDatabaseHas('tutor_subjects', [
+            'user_id' => $this->tutorUser->id,
+            'subject_id' => $physics->id,
+            'is_primary' => true,
+        ]);
+
+        // Marketplace card shows primary subject (Physics), +1 more, and Physics rate
+        $indexResponse = $this->actingAs($this->tutorUser)->get(route('tutors.index'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('Physics');
+        $indexResponse->assertSee('+1 more');
+        $indexResponse->assertSee('80.00');
+
+        // Filtering by Core Mathematics highlights Core Mathematics + rate
+        $filteredResponse = $this->actingAs($this->tutorUser)->get(route('tutors.index', ['subject_id' => $math->id]));
+        $filteredResponse->assertStatus(200);
+        $filteredResponse->assertSee('Core Mathematics');
+        $filteredResponse->assertSee('45.00');
+    }
+
+    public function test_tutors_index_loads_twelve_per_batch_and_paginates_via_ajax()
+    {
+        for ($i = 1; $i <= 14; $i++) {
+            $u = User::factory()->create([
+                'name' => sprintf('Approved Tutor %02d', $i),
+                'email' => "approved-tutor-{$i}@digilearn.test",
+            ]);
+            TutorProfile::create([
+                'user_id' => $u->id,
+                'bio' => 'Tutor bio',
+                'is_approved' => true,
+            ]);
+        }
+
+        // Total approved tutors = 15 (1 in setUp + 14 above); initial page shows 12 and includes next-page sentinel
+        $firstPage = $this->actingAs($this->tutorUser)->get(route('tutors.index'));
+        $firstPage->assertStatus(200);
+        $firstPage->assertSee('tutorsScrollLoader');
+        $firstPage->assertSee('page=2');
+        $this->assertEquals(12, substr_count($firstPage->getContent(), 'class="tutor-card '));
+
+        // Second batch fetched via AJAX returns remaining 3 cards
+        $secondPage = $this->actingAs($this->tutorUser)
+            ->getJson(route('tutors.index', ['page' => 2]), ['X-Requested-With' => 'XMLHttpRequest']);
+        $secondPage->assertStatus(200)
+            ->assertJson([
+                'has_more' => false,
+                'current_page' => 2,
+                'total' => 15,
+            ]);
+
+        $html = $secondPage->json('html');
+        $this->assertEquals(3, substr_count($html, 'class="tutor-card '));
+    }
 }

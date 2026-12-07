@@ -1014,17 +1014,7 @@
                                     <i class="fa-solid fa-play"></i> Introduction Video
                                 </h2>
                                 <div class="video-wrapper">
-                                    @php
-                                        $videoUrl = $tutor->tutorProfile->intro_video_url;
-                                        if (str_contains($videoUrl, 'youtube.com/watch?v=')) {
-                                            $embedUrl = str_replace('watch?v=', 'embed/', $videoUrl);
-                                        } elseif (str_contains($videoUrl, 'youtu.be/')) {
-                                            $embedUrl = str_replace('youtu.be/', 'youtube.com/embed/', $videoUrl);
-                                        } else {
-                                            $embedUrl = $videoUrl;
-                                        }
-                                    @endphp
-                                    <iframe src="{{ $embedUrl }}" title="Tutor Introduction Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                                    <iframe src="{{ $tutor->tutorProfile->intro_video_embed_url }}" title="Tutor Introduction Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
                                 </div>
                             </div>
                         @endif
