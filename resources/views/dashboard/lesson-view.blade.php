@@ -8940,10 +8940,12 @@
         
         if (!videoElement) {
             const selectors = [
+                '.video-container mux-player',
                 '.video-container video',
                 '.video-container iframe',
                 '.video-player video',
                 '.video-player iframe',
+                'mux-player',
                 'video[controls]',
                 'iframe[src*="youtube.com"]',
                 'iframe[src*="vimeo.com"]',
@@ -9002,13 +9004,14 @@
 
     class VideoProgressTracker {
         constructor(videoElement, lessonId, lessonData, providedDuration) {
-            this.videoElement = videoElement;
+            this.videoElement = videoElement || null;
             this.lessonId = lessonId;
             this.lessonData = lessonData;
             this.watchTime = 0;
             this.lastUpdateTime = null;
             this.totalDuration = providedDuration || 300; // Use provided duration
             this.progressInterval = null;
+            this.youtubeInterval = null;
             this.isTracking = false;
             this.isPlaying = false;
             this.lastReportedProgress = 0;
@@ -9016,9 +9019,12 @@
             this.reportThreshold = 10; // Report every 10 seconds
             this.lastReportTime = 0;
             this.youtubePlayer = null; // For YouTube API player instance
+            this.vimeoPlayer = null; // For Vimeo Player API instance
+            this.vimeoCurrentTime = 0;
+            this.hasSentUnloadProgress = false;
 
             console.log('VideoProgressTracker constructor:', {
-                videoElement: this.videoElement.tagName,
+                videoElement: this.videoElement?.tagName,
                 lessonId: this.lessonId,
                 providedDuration: providedDuration,
                 totalDuration: this.totalDuration,
@@ -9061,13 +9067,16 @@
                 }
             });
 
-            // Report progress before unload
-            window.addEventListener('beforeunload', () => {
-                console.log('Page unloading - reporting final progress');
-                if (this.watchTime > 0) {
-                    this.reportProgress(true);
+            // Report progress reliably before unload / pagehide
+            const flushUnloadProgress = () => {
+                if (this.hasSentUnloadProgress) return;
+                if (this.watchTime >= 1) {
+                    this.hasSentUnloadProgress = true;
+                    this.reportProgress(true, true);
                 }
-            });
+            };
+            window.addEventListener('pagehide', flushUnloadProgress);
+            window.addEventListener('beforeunload', flushUnloadProgress);
 
             console.log('VideoProgressTracker initialization complete');
         }
@@ -9115,7 +9124,7 @@
                     const currentTime = Date.now();
 
                     if (this.lastUpdateTime) {
-                        const timeDiff = (currentTime - this.lastUpdateTime) / 1000;
+                        const timeDiff = Math.min((currentTime - this.lastUpdateTime) / 1000, 2.0);
                         this.watchTime += timeDiff;
                     }
 
@@ -9128,6 +9137,12 @@
                     }
                 }
             });
+
+            // Catch muted autoplay that already started before listeners attached
+            if (!this.videoElement.paused && !this.videoElement.ended) {
+                this.isPlaying = true;
+                this.startTracking();
+            }
         }
 
         initIframeVideo() {
@@ -9178,11 +9193,12 @@
                 });
 
                 player.on('timeupdate', (data) => {
+                    this.vimeoCurrentTime = Number(data?.seconds) || 0;
                     if (this.isTracking && this.isPlaying) {
                         const currentTime = Date.now();
 
                         if (this.lastUpdateTime) {
-                            const timeDiff = (currentTime - this.lastUpdateTime) / 1000;
+                            const timeDiff = Math.min((currentTime - this.lastUpdateTime) / 1000, 2.0);
                             this.watchTime += timeDiff;
                         }
 
@@ -9200,6 +9216,14 @@
                         }
                     }
                 });
+
+                // Catch muted Vimeo autoplay if playback already started before listener bound
+                player.getPaused().then(paused => {
+                    if (!paused && !this.isPlaying) {
+                        this.isPlaying = true;
+                        this.startTracking();
+                    }
+                }).catch(() => {});
 
                 // Get actual duration from Vimeo
                 player.getDuration().then(duration => {
@@ -9252,6 +9276,10 @@
                                 this.totalDuration = duration;
                                 console.log('YouTube actual duration:', duration);
                             }
+                            if (typeof event.target.getPlayerState === 'function' && event.target.getPlayerState() === YT.PlayerState.PLAYING) {
+                                this.isPlaying = true;
+                                this.startTracking();
+                            }
                         },
                         'onStateChange': (event) => {
                             // -1 (unstarted), 0 (ended), 1 (playing), 2 (paused), 3 (buffering), 5 (cued)
@@ -9294,8 +9322,12 @@
                 // Store player instance for periodic checks
                 this.youtubePlayer = player;
 
+                if (this.youtubeInterval) {
+                    clearInterval(this.youtubeInterval);
+                }
+
                 // Add periodic progress check for YouTube
-                setInterval(() => {
+                this.youtubeInterval = setInterval(() => {
                     if (this.youtubePlayer && this.isPlaying && this.isTracking) {
                         try {
                             const currentTime = this.youtubePlayer.getCurrentTime();
@@ -9308,7 +9340,7 @@
                             const currentTime_Date = Date.now();
 
                             if (this.lastUpdateTime) {
-                                const timeDiff = (currentTime_Date - this.lastUpdateTime) / 1000;
+                                const timeDiff = Math.min((currentTime_Date - this.lastUpdateTime) / 1000, 2.0);
                                 this.watchTime += timeDiff;
                             }
 
@@ -9445,20 +9477,24 @@
             }
         }
 
-        async reportProgress(forceComplete = false) {
+        async reportProgress(forceComplete = false, useKeepalive = false) {
             @guest
             return; // Progress is only persisted for authenticated users
             @endguest
 
-            if (this.watchTime < 1 && !forceComplete) {
+            const wholeSeconds = Math.floor(this.watchTime);
+            if (wholeSeconds < 1 && !forceComplete) {
                 return; // Don't report if less than 1 second watched
             }
 
             try {
-                const currentTime = this.videoElement.currentTime || (this.youtubePlayer && typeof this.youtubePlayer.getCurrentTime === 'function' ? this.youtubePlayer.getCurrentTime() : 0);
+                const currentTime = Number(this.videoElement?.currentTime)
+                    || (this.youtubePlayer && typeof this.youtubePlayer.getCurrentTime === 'function' ? this.youtubePlayer.getCurrentTime() : 0)
+                    || this.vimeoCurrentTime
+                    || 0;
 
                 const progressData = {
-                    watch_time: Math.floor(this.watchTime),
+                    watch_time: wholeSeconds,
                     current_timestamp: Math.floor(currentTime),
                     total_duration: this.totalDuration, // Use actual duration
                     lesson_data: this.lessonData
@@ -9468,6 +9504,7 @@
 
                 const response = await fetch(`/dashboard/lesson/${this.lessonId}/progress`, {
                     method: 'POST',
+                    keepalive: !!useKeepalive,
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': this.csrfToken,
@@ -9482,7 +9519,7 @@
 
                 if (result.success) {
                     this.lastReportedProgress = result.completion_percentage || 0;
-                    this.watchTime = 0; // Reset after successful report
+                    this.watchTime = Math.max(0, this.watchTime - wholeSeconds); // Preserve sub-second remainder
                     this.lastUpdateTime = Date.now();
 
                     if (result.fully_completed) {
@@ -9538,8 +9575,16 @@
 
         destroy() {
             this.pauseTracking();
-            if (this.watchTime > 0) {
-                this.reportProgress(true);
+            if (this.progressInterval) {
+                clearInterval(this.progressInterval);
+                this.progressInterval = null;
+            }
+            if (this.youtubeInterval) {
+                clearInterval(this.youtubeInterval);
+                this.youtubeInterval = null;
+            }
+            if (this.watchTime >= 1) {
+                this.reportProgress(true, true);
             }
         }
     }
