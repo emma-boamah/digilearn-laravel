@@ -52,7 +52,7 @@
 @endsection
 
 @section('content')
-    <style>
+    <style nonce="{{ request()->attributes->get('csp_nonce') }}">
         #tutorSearchInput::placeholder {
             color: var(--gray-400);
         }
@@ -117,16 +117,55 @@
             transform: scale(1.06);
         }
 
+        /* Crop standard 4:3 YouTube letterbox bars cleanly on 16:9 covers */
+        .tutor-card--has-video .tutor-card-cover-img {
+            transform: scale(1.16);
+        }
+
+        .tutor-card--has-video:hover .tutor-card-cover-img,
+        .tutor-card--has-video.is-playing .tutor-card-cover-img {
+            transform: scale(1.22);
+        }
+
+        .tutor-card-preview-slot {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .tutor-card-preview-slot iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            pointer-events: none;
+            opacity: 0;
+            transform: scale(1.04);
+            transition: opacity 0.25s ease;
+        }
+
+        .tutor-card-preview-slot iframe.is-ready {
+            opacity: 1;
+        }
+
         .tutor-card-cover-overlay {
             position: absolute;
             inset: 0;
             background: linear-gradient(180deg, rgba(15, 23, 42, 0.1) 0%, rgba(15, 23, 42, 0.55) 100%);
             opacity: 0.65;
             transition: opacity 0.3s ease;
+            z-index: 2;
         }
 
         .tutor-card:hover .tutor-card-cover-overlay {
             opacity: 0.85;
+        }
+
+        .tutor-card.is-playing .tutor-card-cover-overlay,
+        .tutor-card.is-playing .tutor-card-play-btn {
+            opacity: 0;
         }
 
         /* Center Play Icon Overlay */
@@ -184,8 +223,40 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            z-index: 2;
+            z-index: 3;
             letter-spacing: 0.02em;
+            transition: background-color 0.2s ease;
+        }
+
+        .tutor-card.is-playing .tutor-card-badge {
+            background: rgba(15, 23, 42, 0.82);
+        }
+
+        .tutor-badge-live {
+            display: none;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .tutor-card.is-playing .tutor-badge-idle {
+            display: none;
+        }
+
+        .tutor-card.is-playing .tutor-badge-live {
+            display: inline-flex;
+        }
+
+        .tutor-live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ef4444;
+            animation: tutorLivePulse 1.2s ease-in-out infinite;
+        }
+
+        @keyframes tutorLivePulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.8); }
         }
 
         /* 2. Tutor Identity Section */
@@ -229,10 +300,20 @@
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 6px;
+        }
+
+        .tutor-name-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            min-width: 0;
         }
 
         .tutor-name {
+            flex: 1;
+            min-width: 0;
             font-size: 1.075rem;
             font-weight: 700;
             color: var(--text-main);
@@ -248,12 +329,45 @@
             color: var(--secondary-blue);
         }
 
-        /* Modern Single Star Rating */
-        .tutor-rating-row {
+        .tutor-subject-row {
             display: flex;
             align-items: center;
-            gap: 6px;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 1px;
+        }
+
+        .tutor-primary-subject {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.18rem 0.55rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: rgba(38, 119, 184, 0.1);
+            color: var(--secondary-blue);
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tutor-more-subjects {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        /* Modern Single Star Rating */
+        .tutor-rating-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
             font-size: 0.825rem;
+            flex-shrink: 0;
+            white-space: nowrap;
         }
 
         .rating-star-single {
@@ -320,6 +434,59 @@
             color: #ffffff;
             transform: translateX(3px);
             box-shadow: 0 2px 8px rgba(38, 119, 184, 0.3);
+        }
+
+        .tutors-scroll-loader {
+            margin-top: 2.25rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            min-height: 52px;
+        }
+
+        .tutors-spinner-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .tutors-spinner {
+            width: 18px;
+            height: 18px;
+            border: 2.5px solid rgba(38, 119, 184, 0.22);
+            border-top-color: var(--secondary-blue);
+            border-radius: 50%;
+            animation: tutorsSpin 0.75s linear infinite;
+        }
+
+        @keyframes tutorsSpin {
+            to { transform: rotate(360deg); }
+        }
+
+        .tutors-load-more-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            padding: 0.6rem 1.35rem;
+            border-radius: 9999px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-surface);
+            color: var(--text-main);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tutors-load-more-btn:hover {
+            border-color: var(--secondary-blue);
+            color: var(--secondary-blue);
         }
 
         @media (max-width: 1080px) {
@@ -398,72 +565,29 @@
                 </div>
             @endif
             @if($tutors->count() > 0)
-                <div class="tutors-grid">
-                    @foreach($tutors as $tutor)
-                        @php
-                            $coverImage = $tutor->custom_avatar_url ?: asset('images/personalized.jpeg');
-                            $minRate = $tutor->tutorSubjects->min('hourly_rate') ?? 0;
-                            
-                            // Rating calculations
-                            $ratingScore = '5.0';
-                            $reviewsCount = 12 + ($tutor->id * 3) % 40;
-                        @endphp
-                        <a href="{{ route('tutors.show', $tutor->id) }}" class="tutor-card">
-                            <!-- 1. Video Thumbnail (16:9 Aspect Ratio) -->
-                            <div class="tutor-card-cover">
-                                <img src="{{ $coverImage }}" alt="{{ $tutor->name }}" class="tutor-card-cover-img" loading="lazy">
-                                <div class="tutor-card-cover-overlay"></div>
-                                <div class="tutor-card-play-btn">
-                                    <div class="play-btn-circle">
-                                        <i class="fa-solid fa-play"></i>
-                                    </div>
-                                </div>
-                                <div class="tutor-card-badge">
-                                    <i class="fa-solid fa-circle-play"></i> Watch Intro
-                                </div>
-                            </div>
-
-                            <!-- 2. Tutor Identity Section (Avatar + Name + Rating Star) -->
-                            <div class="tutor-card-body">
-                                <div class="tutor-identity-row">
-                                    <div class="tutor-avatar-wrap">
-                                        {!! $tutor->getAvatarHtml(52, 'shadow-none') !!}
-                                    </div>
-                                    <div class="tutor-info-col">
-                                        <h3 class="tutor-name" title="{{ $tutor->name }}">
-                                            {{ $tutor->name }}
-                                        </h3>
-                                        
-                                        <!-- Single Star Rating Badge -->
-                                        <div class="tutor-rating-row">
-                                            <i class="fa-solid fa-star rating-star-single"></i>
-                                            <span class="rating-score">{{ $ratingScore }}</span>
-                                            <span class="rating-reviews">({{ $reviewsCount }})</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 3. Description Omitted for Fixed Uniform Card Height -->
-
-                                <!-- 4. Footer Action Section -->
-                                <div class="tutor-card-footer">
-                                    <div class="tutor-price-wrap">
-                                        <span class="tutor-price-amount">
-                                            GHS {{ number_format($minRate, 2) }}
-                                        </span>
-                                        <span class="tutor-price-unit">/hr</span>
-                                    </div>
-                                    <div class="tutor-card-arrow">
-                                        <i class="fa-solid fa-arrow-right"></i>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    @endforeach
+                <div class="tutors-grid" id="tutorsGrid">
+                    @include('tutors.partials.tutor-cards', [
+                        'tutors' => $tutors,
+                        'selectedSubjectId' => $selectedSubjectId ?? null,
+                    ])
                 </div>
-                
-                <div style="margin-top: 2.5rem; display: flex; justify-content: center;">
-                    {{ $tutors->links() }}
+
+                <div class="tutors-scroll-loader"
+                     id="tutorsScrollLoader"
+                     data-next-page="{{ $tutors->nextPageUrl() ?? '' }}"
+                     @if(!$tutors->hasMorePages()) style="display: none;" @endif>
+                    <div class="tutors-spinner-row" id="tutorsSpinner" style="display: none;">
+                        <span class="tutors-spinner" aria-hidden="true"></span>
+                        <span>Loading more tutors...</span>
+                    </div>
+                    <button type="button" class="tutors-load-more-btn" id="tutorsLoadMoreBtn">
+                        Load More Tutors
+                    </button>
+                    <noscript>
+                        <div style="margin-top: 1rem;">
+                            {{ $tutors->links() }}
+                        </div>
+                    </noscript>
                 </div>
             @else
                 <div style="text-align: center; padding: 4rem 1rem; background: var(--bg-surface); border-radius: 12px; border: 1px dashed var(--border-color); max-width: 600px; margin: 0 auto;">
@@ -476,4 +600,281 @@
             @endif
         </div>
     </div>
+
+    <script nonce="{{ request()->attributes->get('csp_nonce') }}">
+        document.addEventListener('DOMContentLoaded', () => {
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const finePointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+            let activeCard = null;
+            let hoverTimer = null;
+            let focusTimer = null;
+            let mobileObserver = null;
+            const visibleCards = new Map();
+
+            const deactivateCard = (card) => {
+                if (!card) return;
+                const slot = card.querySelector('.tutor-card-preview-slot');
+                if (slot) {
+                    slot.innerHTML = '';
+                }
+                card.classList.remove('is-playing');
+                if (activeCard === card) {
+                    activeCard = null;
+                }
+            };
+
+            const activateCard = (card) => {
+                if (!card || activeCard === card || reducedMotion) return;
+                const youtubeId = card.dataset.youtubeId;
+                const slot = card.querySelector('.tutor-card-preview-slot');
+                if (!youtubeId || !slot) return;
+
+                if (activeCard) {
+                    deactivateCard(activeCard);
+                }
+
+                const iframe = document.createElement('iframe');
+                const params = new URLSearchParams({
+                    autoplay: '1',
+                    mute: '1',
+                    playsinline: '1',
+                    controls: '0',
+                    rel: '0',
+                    modestbranding: '1',
+                    loop: '1',
+                    playlist: youtubeId,
+                });
+                iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(youtubeId)}?${params.toString()}`;
+                iframe.title = 'Tutor intro video preview';
+                iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+                iframe.addEventListener('load', () => {
+                    iframe.classList.add('is-ready');
+                });
+
+                slot.innerHTML = '';
+                slot.appendChild(iframe);
+                card.classList.add('is-playing');
+                activeCard = card;
+            };
+
+            const evaluateMobileFocusCard = () => {
+                if (finePointerQuery.matches || reducedMotion) return;
+
+                const viewportCenter = window.innerHeight / 2;
+                let bestCard = null;
+                let bestDistance = Infinity;
+
+                visibleCards.forEach((ratio, card) => {
+                    if (ratio < 0.35 || !card.isConnected) return;
+                    const rect = card.getBoundingClientRect();
+                    const cardCenter = rect.top + (rect.height / 2);
+                    const distance = Math.abs(cardCenter - viewportCenter);
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        bestCard = card;
+                    }
+                });
+
+                if (bestCard) {
+                    activateCard(bestCard);
+                } else {
+                    deactivateCard(activeCard);
+                }
+            };
+
+            const bindCardEvents = (card) => {
+                if (card.dataset.tutorCardBound === '1') return;
+                card.dataset.tutorCardBound = '1';
+
+                const img = card.querySelector('.tutor-card-cover-img[data-fallback-cover]');
+                if (img) {
+                    img.addEventListener('error', () => {
+                        const fallback = img.getAttribute('data-fallback-cover');
+                        if (fallback && img.src !== fallback) {
+                            img.src = fallback;
+                        }
+                    });
+                }
+
+                if (!reducedMotion && card.classList.contains('tutor-card--has-video') && card.dataset.youtubeId) {
+                    card.addEventListener('mouseenter', () => {
+                        if (!finePointerQuery.matches) return;
+                        clearTimeout(hoverTimer);
+                        hoverTimer = setTimeout(() => activateCard(card), 150);
+                    });
+
+                    card.addEventListener('mouseleave', () => {
+                        if (!finePointerQuery.matches) return;
+                        clearTimeout(hoverTimer);
+                        deactivateCard(card);
+                    });
+
+                    card.addEventListener('focusin', () => {
+                        if (!finePointerQuery.matches) return;
+                        clearTimeout(hoverTimer);
+                        hoverTimer = setTimeout(() => activateCard(card), 150);
+                    });
+
+                    card.addEventListener('focusout', () => {
+                        if (!finePointerQuery.matches) return;
+                        clearTimeout(hoverTimer);
+                        if (activeCard === card) {
+                            deactivateCard(card);
+                        }
+                    });
+
+                    if (mobileObserver) {
+                        mobileObserver.observe(card);
+                    }
+                }
+            };
+
+            const setupInteractionMode = () => {
+                clearTimeout(hoverTimer);
+                clearTimeout(focusTimer);
+                deactivateCard(activeCard);
+
+                if (mobileObserver) {
+                    mobileObserver.disconnect();
+                    mobileObserver = null;
+                    visibleCards.clear();
+                }
+
+                if (!reducedMotion && !finePointerQuery.matches && 'IntersectionObserver' in window) {
+                    mobileObserver = new IntersectionObserver((entries) => {
+                        entries.forEach((entry) => {
+                            if (entry.isIntersecting && entry.intersectionRatio >= 0.35) {
+                                visibleCards.set(entry.target, entry.intersectionRatio);
+                            } else {
+                                visibleCards.delete(entry.target);
+                            }
+                        });
+
+                        clearTimeout(focusTimer);
+                        focusTimer = setTimeout(evaluateMobileFocusCard, 280);
+                    }, {
+                        rootMargin: '-18% 0px -18% 0px',
+                        threshold: [0.35, 0.65, 0.9],
+                    });
+
+                    document.querySelectorAll('.tutor-card--has-video[data-youtube-id]').forEach((card) => {
+                        mobileObserver.observe(card);
+                    });
+                }
+            };
+
+            setupInteractionMode();
+            document.querySelectorAll('.tutor-card').forEach(bindCardEvents);
+
+            if (typeof finePointerQuery.addEventListener === 'function') {
+                finePointerQuery.addEventListener('change', setupInteractionMode);
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    clearTimeout(hoverTimer);
+                    clearTimeout(focusTimer);
+                    deactivateCard(activeCard);
+                } else if (!finePointerQuery.matches) {
+                    focusTimer = setTimeout(evaluateMobileFocusCard, 200);
+                }
+            });
+
+            window.addEventListener('pagehide', () => {
+                clearTimeout(hoverTimer);
+                clearTimeout(focusTimer);
+                deactivateCard(activeCard);
+            });
+
+            // Infinite Scroll Progressive Loading (12 tutors per batch)
+            const grid = document.getElementById('tutorsGrid');
+            const loader = document.getElementById('tutorsScrollLoader');
+            const spinner = document.getElementById('tutorsSpinner');
+            const loadMoreBtn = document.getElementById('tutorsLoadMoreBtn');
+            const scrollContainer = document.querySelector('.main-content');
+            let nextPageUrl = loader?.dataset.nextPage || '';
+            let isLoadingBatch = false;
+            let scrollSentinelObserver = null;
+
+            const setLoadingState = (loading, errorMessage = null) => {
+                isLoadingBatch = loading;
+                if (spinner) {
+                    spinner.style.display = loading ? 'inline-flex' : 'none';
+                }
+                if (loadMoreBtn) {
+                    loadMoreBtn.style.display = loading ? 'none' : (nextPageUrl ? 'inline-flex' : 'none');
+                    loadMoreBtn.textContent = errorMessage || 'Load More Tutors';
+                }
+            };
+
+            const loadNextTutorsBatch = async () => {
+                if (isLoadingBatch || !nextPageUrl || !grid) return;
+                setLoadingState(true);
+
+                try {
+                    const response = await fetch(nextPageUrl, {
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json',
+                        },
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    if (data.html) {
+                        const existingUrls = new Set(
+                            Array.from(grid.querySelectorAll('.tutor-card')).map((el) => el.getAttribute('href'))
+                        );
+                        const tpl = document.createElement('template');
+                        tpl.innerHTML = data.html.trim();
+
+                        Array.from(tpl.content.children).forEach((node) => {
+                            if (node.classList.contains('tutor-card') && !existingUrls.has(node.getAttribute('href'))) {
+                                grid.appendChild(node);
+                                bindCardEvents(node);
+                            }
+                        });
+                    }
+
+                    nextPageUrl = data.has_more && data.next_page_url ? data.next_page_url : '';
+                    if (loader) {
+                        loader.dataset.nextPage = nextPageUrl;
+                        if (!nextPageUrl) {
+                            loader.style.display = 'none';
+                            if (scrollSentinelObserver) {
+                                scrollSentinelObserver.disconnect();
+                            }
+                        }
+                    }
+
+                    setLoadingState(false);
+                } catch (err) {
+                    setLoadingState(false, 'Unable to load more tutors. Tap to retry');
+                }
+            };
+
+            if (loader && nextPageUrl) {
+                if (loadMoreBtn) {
+                    loadMoreBtn.addEventListener('click', loadNextTutorsBatch);
+                }
+
+                if ('IntersectionObserver' in window) {
+                    scrollSentinelObserver = new IntersectionObserver((entries) => {
+                        if (entries.some((entry) => entry.isIntersecting)) {
+                            loadNextTutorsBatch();
+                        }
+                    }, {
+                        root: scrollContainer || null,
+                        rootMargin: '250px 0px',
+                        threshold: 0.01,
+                    });
+
+                    scrollSentinelObserver.observe(loader);
+                }
+            }
+        });
+    </script>
 @endsection

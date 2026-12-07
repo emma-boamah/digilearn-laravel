@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 @php
     $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()->current_level_group ?? 'primary-lower');
-    
-    $mainContentTopOffset = '145px';
+    $hasFilterBar = trim($__env->yieldContent('filter-bar')) !== '';
+    $hasSubjectsFilter = trim($__env->yieldContent('subjects-filter')) !== '';
+    $subjectsFilterTopOffset = $hasFilterBar ? '116px' : '60px';
+    $mainContentTopOffset = (!$hasFilterBar && $hasSubjectsFilter) ? '118px' : '145px';
     $context = $context ?? 'all';
 @endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -934,7 +936,7 @@
         .subjects-filter-container {
             position: fixed !important;
             left: 0 !important;
-            top: calc(116px + var(--safe-area-inset-top)) !important;
+            top: calc({{ $subjectsFilterTopOffset }} + var(--safe-area-inset-top)) !important;
             width: 100vw !important;
             background-color: var(--white);
             border-bottom: 1px solid var(--gray-200);
@@ -1993,7 +1995,7 @@
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: flex-start !important;
-                top: calc(116px + var(--safe-area-inset-top)) !important;
+                top: calc({{ $subjectsFilterTopOffset }} + var(--safe-area-inset-top)) !important;
                 z-index: 997 !important;
                 gap: 0 !important;
                 background-color: var(--white);
@@ -2630,14 +2632,18 @@
     @yield('sidebar')
     @include('components.dashboard-header')
 
+    @if($hasFilterBar)
     <!-- Search/Filter Bar -->
     <div class="filter-bar" id="filterBar">
         @yield('filter-bar')
     </div>
+    @endif
 
+    @if($hasSubjectsFilter)
     <div class="subjects-filter-container">
         @yield('subjects-filter')
     </div>
+    @endif
 
     <!-- Main Content -->
     <main class="main-content">
@@ -2830,7 +2836,7 @@
 
             // Close search when pressing Escape
             document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && filterBar.classList.contains('search-active')) {
+                if (e.key === 'Escape' && filterBar && filterBar.classList.contains('search-active')) {
                     if (searchInput && searchInput.value) {
                         searchInput.value = '';
                         searchInput.focus();

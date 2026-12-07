@@ -425,6 +425,29 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Resolve the featured tutor subject to highlight on marketplace cards (prefers filter match, then primary, then first).
+     */
+    public function getFeaturedTutorSubject(?int $preferredSubjectId = null): ?TutorSubject
+    {
+        $subjects = $this->relationLoaded('tutorSubjects')
+            ? $this->tutorSubjects
+            : $this->tutorSubjects()->with('subject')->get();
+
+        if ($subjects->isEmpty()) {
+            return null;
+        }
+
+        if ($preferredSubjectId) {
+            $matched = $subjects->firstWhere('subject_id', $preferredSubjectId);
+            if ($matched) {
+                return $matched;
+            }
+        }
+
+        return $subjects->firstWhere('is_primary', true) ?? $subjects->first();
+    }
+
+    /**
      * Get avatar HTML element
      */
     public function getAvatarHtml($size = 40, $classes = '')

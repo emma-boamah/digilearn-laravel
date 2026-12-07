@@ -72,4 +72,46 @@ class TutorProfile extends Model
         if ($min == $max) return 'GHS ' . number_format($min, 2);
         return 'GHS ' . number_format($min, 2) . ' - ' . number_format($max, 2);
     }
+
+    /**
+     * Extract the 11-character YouTube video ID from intro_video_url when present.
+     */
+    public function getIntroYoutubeIdAttribute(): ?string
+    {
+        if (empty($this->intro_video_url)) {
+            return null;
+        }
+
+        if (preg_match('/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|shorts\/|live\/|v\/|watch\?(?:.*&)?v=))([A-Za-z0-9_-]{11})/', $this->intro_video_url, $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * Get the YouTube HQ thumbnail URL for the tutor's intro video, if available.
+     */
+    public function getIntroVideoThumbnailUrlAttribute(): ?string
+    {
+        $youtubeId = $this->intro_youtube_id;
+        return $youtubeId ? "https://img.youtube.com/vi/{$youtubeId}/hqdefault.jpg" : null;
+    }
+
+    /**
+     * Get the clean embed URL for the tutor's intro video.
+     */
+    public function getIntroVideoEmbedUrlAttribute(): ?string
+    {
+        if (empty($this->intro_video_url)) {
+            return null;
+        }
+
+        $youtubeId = $this->intro_youtube_id;
+        if ($youtubeId) {
+            return "https://www.youtube.com/embed/{$youtubeId}";
+        }
+
+        return $this->intro_video_url;
+    }
 }

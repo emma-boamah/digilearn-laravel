@@ -14,10 +14,12 @@ class TutorSubject extends Model
         'subject_id',
         'hourly_rate',
         'education_level',
+        'is_primary',
     ];
 
     protected $casts = [
         'hourly_rate' => 'decimal:2',
+        'is_primary' => 'boolean',
     ];
 
     public function user()

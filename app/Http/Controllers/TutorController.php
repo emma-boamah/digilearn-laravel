@@ -49,7 +49,26 @@ class TutorController extends Controller
             });
         }
 
-        $tutors = $query->paginate(12)->appends($request->query());
+        $selectedSubjectId = $request->filled('subject_id') ? (int) $request->subject_id : null;
+
+        $tutors = $query
+            ->orderByDesc('users.updated_at')
+            ->orderBy('users.id')
+            ->paginate(12)
+            ->appends($request->query());
+
+        if ($request->ajax() || $request->wantsJson()) {
+            $html = view('tutors.partials.tutor-cards', compact('tutors', 'selectedSubjectId'))->render();
+
+            return response()->json([
+                'html' => $html,
+                'next_page_url' => $tutors->nextPageUrl(),
+                'has_more' => $tutors->hasMorePages(),
+                'current_page' => $tutors->currentPage(),
+                'total' => $tutors->total(),
+            ]);
+        }
+
         // Only fetch subjects that have at least one approved tutor
         $subjects = Subject::whereHas('tutorSubjects', function ($q) {
             $q->whereHas('user', function ($uq) {
@@ -59,7 +78,7 @@ class TutorController extends Controller
             });
         })->get();
 
-        return view('tutors.index', compact('tutors', 'subjects'));
+        return view('tutors.index', compact('tutors', 'subjects', 'selectedSubjectId'));
     }
 
     /**
@@ -296,12 +315,13 @@ class TutorController extends Controller
             'is_verified' => false,
         ]);
 
-        foreach ($request->subjects as $subjectId) {
+        foreach (array_values($request->subjects) as $index => $subjectId) {
             if (isset($request->rates[$subjectId])) {
                 TutorSubject::create([
                     'user_id' => $user->id,
                     'subject_id' => $subjectId,
                     'hourly_rate' => $request->rates[$subjectId],
+                    'is_primary' => $index === 0,
                 ]);
             }
         }
@@ -349,6 +369,8 @@ class TutorController extends Controller
         $existingTutorSubjects = TutorSubject::where('user_id', $user->id)->get()->keyBy('subject_id');
         $tutorSubjects = $existingTutorSubjects->map(fn ($item) => $item->hourly_rate)->toArray();
         $tutorSubjectLevels = $existingTutorSubjects->map(fn ($item) => $item->education_level)->toArray();
+        $primarySubjectId = optional($existingTutorSubjects->firstWhere('is_primary', true))->subject_id
+            ?? $existingTutorSubjects->keys()->first();
 
         $allowedTabs = ['profile', 'subjects', 'payout'];
         $activeTab = $request->query('tab', session('active_tab', 'profile'));
@@ -356,7 +378,7 @@ class TutorController extends Controller
             $activeTab = 'profile';
         }
 
-        return view('tutors.profile-settings', compact('user', 'tutorProfile', 'allSubjects', 'tutorSubjects', 'tutorSubjectLevels', 'activeTab'));
+        return view('tutors.profile-settings', compact('user', 'tutorProfile', 'allSubjects', 'tutorSubjects', 'tutorSubjectLevels', 'primarySubjectId', 'activeTab'));
     }
 
     /**
@@ -401,6 +423,7 @@ class TutorController extends Controller
         $subjectRules = [
             'subjects' => 'nullable|array',
             'subjects.*' => 'exists:subjects,id',
+            'primary_subject_id' => 'nullable|integer|exists:subjects,id',
             'rates' => 'nullable|array',
             'rates.*' => 'numeric|min:0',
             'levels' => 'nullable|array',
@@ -459,6 +482,12 @@ class TutorController extends Controller
         }
 
         if ($section === 'subjects' || ($section === null && $request->has('subjects'))) {
+            $selectedIds = array_values(array_map('intval', $request->input('subjects', [])));
+            $requestedPrimaryId = (int) $request->input('primary_subject_id');
+            if (!in_array($requestedPrimaryId, $selectedIds, true)) {
+                $requestedPrimaryId = $selectedIds[0] ?? 0;
+            }
+
             TutorSubject::where('user_id', $user->id)->delete();
             foreach ($request->input('subjects', []) as $subjectId) {
                 $rate = $request->input("rates.{$subjectId}");
@@ -468,6 +497,7 @@ class TutorController extends Controller
                         'subject_id' => $subjectId,
                         'hourly_rate' => $rate,
                         'education_level' => $request->input("levels.{$subjectId}") ?: null,
+                        'is_primary' => ((int) $subjectId === $requestedPrimaryId),
                     ]);
                 }
             }
