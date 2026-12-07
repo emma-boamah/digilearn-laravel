@@ -13,9 +13,52 @@
 @section('content')
 <style nonce="{{ request()->attributes->get('csp_nonce') }}">
     .profile-wrap {
-        padding: 1.5rem 1rem 2.75rem 0.75rem;
-        max-width: 860px;
+        padding: 1.75rem 1.25rem 2.75rem;
+        max-width: 920px;
+        margin: 0 auto;
+    }
+
+    .profile-photo-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1rem;
+        padding: 0.9rem 1rem;
+        margin-bottom: 1.15rem;
+        border-radius: 10px;
+        border: 1px solid var(--gray-200);
+        background: var(--bg-main);
+    }
+
+    .profile-photo-left {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        min-width: 0;
+    }
+
+    .profile-avatar-img {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid var(--gray-200);
+        background: var(--gray-100);
+        flex-shrink: 0;
+    }
+
+    .profile-photo-name {
+        margin: 0 0 0.15rem 0;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+
+    .profile-photo-hint {
         margin: 0;
+        font-size: 0.78rem;
+        color: var(--gray-500);
     }
 
     .profile-alert {
@@ -520,6 +563,16 @@
         'Remedial',
         'Tertiary',
     ];
+    $fallbackAvatarUrl = $user->getAvatarWithFallback(80);
+    $initialsAvatarUrl = 'https://ui-avatars.com/api/?name=' . urlencode($user->name ?? 'Tutor') . '&size=80&background=random&color=fff&bold=true';
+    $profilePhotoUrl = $fallbackAvatarUrl;
+    if (!empty($tutorProfile->headshot_path)) {
+        if (preg_match('/^https?:\/\//', $tutorProfile->headshot_path)) {
+            $profilePhotoUrl = $tutorProfile->headshot_path;
+        } elseif (\Illuminate\Support\Facades\Storage::disk('public')->exists($tutorProfile->headshot_path)) {
+            $profilePhotoUrl = asset('storage/' . ltrim($tutorProfile->headshot_path, '/'));
+        }
+    }
 @endphp
 
 <div class="profile-wrap">
@@ -571,6 +624,28 @@
                         </h3>
                         <p class="profile-card-subtitle">Manage how students see your credentials and schedule lessons.</p>
                     </div>
+                </div>
+
+                <div class="profile-photo-row">
+                    <div class="profile-photo-left">
+                        <img src="{{ $profilePhotoUrl }}"
+                             alt="{{ $user->name }}"
+                             id="profileAvatarPreview"
+                             class="profile-avatar-img"
+                             data-fallback-avatar="{{ $initialsAvatarUrl }}">
+                        <div>
+                            <p class="profile-photo-name">{{ $user->name }}</p>
+                            <p class="profile-photo-hint" id="headshotSelectedLabel">JPG or PNG, max 5MB</p>
+                        </div>
+                    </div>
+                    <label for="profileHeadshotInput" class="btn-outline-blue" style="cursor: pointer;">
+                        <i class="fa-solid fa-camera"></i> Change Photo
+                    </label>
+                    <input type="file"
+                           id="profileHeadshotInput"
+                           name="headshot_file"
+                           accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                           style="display: none;">
                 </div>
 
                 <div class="profile-grid-2">
@@ -1016,6 +1091,32 @@
         });
 
         refreshSubjectCounts();
+
+        // 6. Avatar fallback & instant upload preview
+        const avatarPreview = document.getElementById('profileAvatarPreview');
+        const headshotInput = document.getElementById('profileHeadshotInput');
+        const headshotLabel = document.getElementById('headshotSelectedLabel');
+
+        if (avatarPreview) {
+            avatarPreview.addEventListener('error', () => {
+                const fallback = avatarPreview.getAttribute('data-fallback-avatar');
+                if (fallback && avatarPreview.src !== fallback) {
+                    avatarPreview.src = fallback;
+                }
+            }, { once: true });
+        }
+
+        if (headshotInput && avatarPreview) {
+            headshotInput.addEventListener('change', () => {
+                const file = headshotInput.files && headshotInput.files[0];
+                if (!file) return;
+                avatarPreview.src = URL.createObjectURL(file);
+                if (headshotLabel) {
+                    headshotLabel.textContent = file.name;
+                }
+                setSectionDirty('profile', true);
+            });
+        }
     });
 </script>
 @endsection

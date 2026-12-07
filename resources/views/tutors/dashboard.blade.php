@@ -5,15 +5,15 @@
 @endsection
 
 @section('filter-bar')
-    <div style="flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0;">
-        <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-main);">Tutor Control Center</h2>
-        <div>
+    <div class="tutor-filter-header">
+        <h2 class="tutor-filter-header-title" style="color: var(--text-main);">Tutor Control Center</h2>
+        <div style="flex-shrink: 0;">
             @if($tutorProfile->is_approved)
-                <span style="background-color: #d1fae5; color: #065f46; padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span class="tutor-filter-badge" style="background-color: #d1fae5; color: #065f46; padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
                     <i class="fa-solid fa-circle-check"></i> Approved Tutor Profile
                 </span>
             @else
-                <span style="background-color: #fef3c7; color: #92400e; padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span class="tutor-filter-badge" style="background-color: #fef3c7; color: #92400e; padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
                     <i class="fa-solid fa-clock"></i> Pending Admin Approval
                 </span>
             @endif
@@ -22,7 +22,7 @@
 @endsection
 
 @section('content')
-    <div style="padding: 2rem; max-width: 1200px; margin: 0 auto;">
+    <div class="tutor-page-container">
         @if(session('success'))
             <div style="background-color: #d1fae5; color: #065f46; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; border: 1px solid #a7f3d0;">
                 <i class="fa-solid fa-circle-check" style="margin-right: 0.5rem;"></i> {{ session('success') }}
@@ -51,7 +51,7 @@
         @else
 
             <!-- Udemy x italki Stat Cards -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
                 <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.25rem; box-shadow: var(--shadow-sm); display: flex; align-items: center; justify-content: space-between;">
                     <div>
                         <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Total Earnings</span>
@@ -82,7 +82,7 @@
                     </div>
                 </div>
 
-                <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.25rem; box-shadow: var(--shadow-sm); display: flex; align-items: justify-content: space-between;">
+                <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.25rem; box-shadow: var(--shadow-sm); display: flex; align-items: center; justify-content: space-between;">
                     <div>
                         <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Profile Quality</span>
                         <h3 style="font-size: 1.75rem; font-weight: 800; color: var(--text-main); margin-top: 0.25rem;">{{ $completenessPercentage ?? 100 }}%</h3>
@@ -111,10 +111,10 @@
                 </div>
             @endif
 
-            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+            <div class="tutor-grid-sidebar">
                 <!-- Upcoming Sessions Widget -->
-                <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); overflow: hidden;">
-                    <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); overflow: hidden; min-width: 0;">
+                    <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem;">
                         <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
                             <i class="fa-solid fa-calendar-day" style="color: var(--secondary-blue);"></i> Upcoming Tuition Sessions
                         </h3>
@@ -124,17 +124,17 @@
                         @if(isset($upcomingSessions) && count($upcomingSessions) > 0)
                             <div style="display: flex; flex-direction: column; gap: 1rem;">
                                 @foreach($upcomingSessions as $session)
-                                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-main);">
-                                        <div style="display: flex; gap: 1rem; align-items: center;">
-                                            <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--gray-200); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--text-main);">
+                                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.85rem; padding: 1rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-main);">
+                                        <div style="display: flex; gap: 0.85rem; align-items: center; min-width: 0; flex: 1 1 200px;">
+                                            <div style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--gray-200); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--text-main);">
                                                 {{ strtoupper(substr($session->student->name ?? 'S', 0, 1)) }}
                                             </div>
-                                            <div>
+                                            <div style="min-width: 0;">
                                                 <h4 style="font-size: 0.95rem; font-weight: 700; margin: 0; color: var(--text-main);">{{ $session->student->name ?? 'Student' }}</h4>
                                                 <span style="font-size: 0.85rem; color: var(--text-muted);">Subject: {{ $session->subject->name ?? 'General' }}</span>
                                             </div>
                                         </div>
-                                        <div style="text-align: right;">
+                                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; margin-left: auto;">
                                             <span style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-main);">
                                                 {{ $session->start_time ? $session->start_time->format('M d, Y @ h:i A') : 'Pending Scheduling' }}
                                             </span>

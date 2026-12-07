@@ -5,13 +5,13 @@
 @endsection
 
 @section('filter-bar')
-    <div style="flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0;">
-        <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-main);">Booking Request Manager</h2>
+    <div class="tutor-filter-header">
+        <h2 class="tutor-filter-header-title" style="color: var(--text-main);">Booking Request Manager</h2>
     </div>
 @endsection
 
 @section('content')
-    <div style="padding: 2rem; max-width: 1200px; margin: 0 auto;">
+    <div class="tutor-page-container">
         @if(session('success'))
             <div style="background-color: #d1fae5; color: #065f46; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; border: 1px solid #a7f3d0;">
                 <i class="fa-solid fa-circle-check" style="margin-right: 0.5rem;"></i> {{ session('success') }}
@@ -25,28 +25,28 @@
         @endif
 
         <!-- Tab Navigation -->
-        <div style="display: flex; gap: 0.75rem; border-bottom: 1px solid var(--border-color); margin-bottom: 1.5rem; padding-bottom: 0.5rem;">
-            <a href="{{ route('tutors.bookings.index', ['tab' => 'pending']) }}" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; background: {{ $tab === 'pending' ? 'var(--secondary-blue)' : 'transparent' }}; color: {{ $tab === 'pending' ? 'white' : 'var(--text-main)' }};">
+        <div class="tutor-tab-strip">
+            <a href="{{ route('tutors.bookings.index', ['tab' => 'pending']) }}" style="display: inline-flex; align-items: center; padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; background: {{ $tab === 'pending' ? 'var(--secondary-blue)' : 'transparent' }}; color: {{ $tab === 'pending' ? 'white' : 'var(--text-main)' }};">
                 Pending Requests ({{ $counts['pending'] ?? 0 }})
             </a>
-            <a href="{{ route('tutors.bookings.index', ['tab' => 'upcoming']) }}" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; background: {{ $tab === 'upcoming' ? 'var(--secondary-blue)' : 'transparent' }}; color: {{ $tab === 'upcoming' ? 'white' : 'var(--text-main)' }};">
+            <a href="{{ route('tutors.bookings.index', ['tab' => 'upcoming']) }}" style="display: inline-flex; align-items: center; padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; background: {{ $tab === 'upcoming' ? 'var(--secondary-blue)' : 'transparent' }}; color: {{ $tab === 'upcoming' ? 'white' : 'var(--text-main)' }};">
                 Upcoming Sessions ({{ $counts['upcoming'] ?? 0 }})
             </a>
-            <a href="{{ route('tutors.bookings.index', ['tab' => 'completed']) }}" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; background: {{ $tab === 'completed' ? 'var(--secondary-blue)' : 'transparent' }}; color: {{ $tab === 'completed' ? 'white' : 'var(--text-main)' }};">
+            <a href="{{ route('tutors.bookings.index', ['tab' => 'completed']) }}" style="display: inline-flex; align-items: center; padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; background: {{ $tab === 'completed' ? 'var(--secondary-blue)' : 'transparent' }}; color: {{ $tab === 'completed' ? 'white' : 'var(--text-main)' }};">
                 Completed ({{ $counts['completed'] ?? 0 }})
             </a>
-            <a href="{{ route('tutors.bookings.index', ['tab' => 'cancelled']) }}" style="padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; background: {{ $tab === 'cancelled' ? 'var(--secondary-blue)' : 'transparent' }}; color: {{ $tab === 'cancelled' ? 'white' : 'var(--text-main)' }};">
+            <a href="{{ route('tutors.bookings.index', ['tab' => 'cancelled']) }}" style="display: inline-flex; align-items: center; padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; background: {{ $tab === 'cancelled' ? 'var(--secondary-blue)' : 'transparent' }}; color: {{ $tab === 'cancelled' ? 'white' : 'var(--text-main)' }};">
                 Cancelled ({{ $counts['cancelled'] ?? 0 }})
             </a>
         </div>
 
         <!-- Bookings List Cards -->
         @if(isset($bookings) && count($bookings) > 0)
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 1.25rem;">
                 @foreach($bookings as $booking)
-                    <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.25rem; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: space-between;">
+                    <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.25rem; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: space-between; min-width: 0;">
                         <div>
-                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+                            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.75rem;">
                                 <div style="display: flex; gap: 0.75rem; align-items: center;">
                                     <div style="width: 42px; height: 42px; border-radius: 50%; background: var(--secondary-blue); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem;">
                                         {{ strtoupper(substr($booking->student->name ?? 'S', 0, 1)) }}
@@ -72,9 +72,9 @@
 
                         <!-- Actions based on tab -->
                         @if($tab === 'pending')
-                            <div style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; margin-top: 0.5rem; display: flex; gap: 0.5rem;">
+                            <div style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
                                 <!-- Accept Button / Form -->
-                                <form action="{{ route('tutors.bookings.accept', $booking->id) }}" method="POST" style="flex: 1;">
+                                <form action="{{ route('tutors.bookings.accept', $booking->id) }}" method="POST" style="flex: 1 1 130px;">
                                     @csrf
                                     @if(isset($tutorProfile) && $tutorProfile->scheduling_preference === 'external' && $tutorProfile->scheduling_link)
                                         <input type="hidden" name="meeting_link" value="{{ $tutorProfile->scheduling_link }}">

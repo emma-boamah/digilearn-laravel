@@ -5,13 +5,13 @@
 @endsection
 
 @section('filter-bar')
-    <div style="flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0;">
-        <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-main);">Weekly Availability & Hybrid Scheduling</h2>
+    <div class="tutor-filter-header">
+        <h2 class="tutor-filter-header-title" style="color: var(--text-main);">Weekly Availability & Hybrid Scheduling</h2>
     </div>
 @endsection
 
 @section('content')
-    <div style="padding: 2rem; max-width: 1000px; margin: 0 auto;">
+    <div class="tutor-page-container" style="max-width: 1000px;">
         @if(session('success'))
             <div style="background-color: #d1fae5; color: #065f46; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; border: 1px solid #a7f3d0;">
                 <i class="fa-solid fa-circle-check" style="margin-right: 0.5rem;"></i> {{ session('success') }}
@@ -43,10 +43,10 @@
         <form action="{{ route('tutors.schedule.availability.store') }}" method="POST">
             @csrf
             
-            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 2rem; padding: 1.5rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 2rem; padding: clamp(1rem, 3vw, 1.5rem);">
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
                     <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin: 0;">Weekly Recurring Availability Hours</h3>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
                         <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-main);">Session Slot Duration:</label>
                         <select name="slot_duration_minutes" style="padding: 0.35rem 0.65rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main); font-weight: 600;">
                             <option value="30">30 Mins</option>
@@ -77,14 +77,14 @@
                             $startTime = $slot ? $slot->start_time : '09:00';
                             $endTime = $slot ? $slot->end_time : '17:00';
                         @endphp
-                        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1.25rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-main);">
-                            <div style="width: 140px; display: flex; align-items: center; gap: 0.65rem;">
+                        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-main);">
+                            <div style="min-width: 125px; display: flex; align-items: center; gap: 0.65rem;">
                                 <input type="checkbox" name="slots[{{ $dayIndex }}][enabled]" value="1" @checked($enabled) style="width: 18px; height: 18px;">
                                 <input type="hidden" name="slots[{{ $dayIndex }}][day_of_week]" value="{{ $dayIndex }}">
                                 <span style="font-weight: 700; color: var(--text-main); font-size: 0.95rem;">{{ $dayName }}</span>
                             </div>
 
-                            <div style="display: flex; align-items: center; gap: 1rem;">
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; flex: 1 1 220px; justify-content: flex-end;">
                                 <div style="display: flex; align-items: center; gap: 0.35rem;">
                                     <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">From:</span>
                                     <input type="time" name="slots[{{ $dayIndex }}][start_time]" value="{{ $startTime }}" style="padding: 0.35rem 0.65rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-main); font-weight: 600;">
@@ -107,18 +107,18 @@
         </form>
 
         <!-- Date Override / Blocked Dates Card -->
-        <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); overflow: hidden; padding: 1.5rem;">
+        <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); overflow: hidden; padding: clamp(1rem, 3vw, 1.5rem);">
             <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
                 <i class="fa-solid fa-ban" style="color: var(--primary-red); margin-right: 0.35rem;"></i> Block Specific Dates (Holidays / Personal Days)
             </h3>
 
-            <form action="{{ route('tutors.schedule.block') }}" method="POST" style="display: flex; gap: 1rem; align-items: flex-end; margin-bottom: 1.5rem;">
+            <form action="{{ route('tutors.schedule.block') }}" method="POST" style="display: flex; flex-wrap: wrap; gap: 0.85rem; align-items: flex-end; margin-bottom: 1.5rem;">
                 @csrf
-                <div style="flex: 1;">
+                <div style="flex: 1 1 220px;">
                     <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.35rem;">Select Date to Block</label>
                     <input type="date" name="specific_date" required min="{{ date('Y-m-d') }}" style="width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main);">
                 </div>
-                <button type="submit" style="background: var(--primary-red); color: white; border: none; padding: 0.65rem 1.25rem; border-radius: 8px; font-weight: 700; cursor: pointer;">
+                <button type="submit" style="background: var(--primary-red); color: white; border: none; padding: 0.65rem 1.25rem; border-radius: 8px; font-weight: 700; cursor: pointer; flex-shrink: 0;">
                     Block Date
                 </button>
             </form>
@@ -132,7 +132,7 @@
                                 @csrf
                                 @method('DELETE')
                                 <input type="hidden" name="id" value="{{ $blocked->id }}">
-                                <button type="submit" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.85rem;">&times;</button>
+                                <button type="submit" class="tutor-compact-btn" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem; padding: 0; line-height: 1;">&times;</button>
                             </form>
                         </div>
                     @endforeach
