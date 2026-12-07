@@ -316,36 +316,52 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Get the user's avatar URL
+     * Resolve a local storage path or external URL to a public asset URL.
      */
-    public function getAvatarUrlAttribute()
+    protected function resolvePublicMediaPath(?string $path, array $allowedPrefixes): ?string
+    {
+        if (!$path) {
+            return null;
+        }
+
+        if (preg_match('/^https?:\/\//', $path)) {
+            return $path;
+        }
+
+        if (preg_match('/^tmp\//', $path)) {
+            return null;
+        }
+
+        $prefixPattern = '/^(' . implode('|', array_map(fn ($p) => preg_quote($p, '/'), $allowedPrefixes)) . ')\//';
+        if (!preg_match($prefixPattern, $path)) {
+            return null;
+        }
+
+        try {
+            $normalized = ltrim($path, '/');
+            $url = secure_asset('storage/' . $normalized);
+
+            $fullPath = storage_path('app/public/' . $normalized);
+            if (file_exists($fullPath)) {
+                $url .= '?v=' . filemtime($fullPath);
+            }
+
+            return $url;
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Resolve the user's custom platform avatar (uploaded avatar, Google avatar, or loaded tutor headshot).
+     */
+    protected function resolveStoredAvatarUrl(): ?string
     {
         // 1. Prioritize user's custom uploaded avatar if available
         if ($this->avatar) {
-            // If avatar is an absolute URL, return as-is
-            if (preg_match('/^https?:\/\//', $this->avatar)) {
-                return $this->avatar;
-            }
-
-            // Check for valid local avatar path
-            if (!preg_match('/^tmp\//', $this->avatar) && preg_match('/^avatars\//', $this->avatar)) {
-                try {
-                    // Use the secure_asset helper to generate proper HTTPS URL
-                    $url = secure_asset('storage/' . ltrim($this->avatar, '/'));
-
-                    // Add cache buster if file exists
-                    $fullPath = storage_path('app/public/' . $this->avatar);
-                    if (file_exists($fullPath)) {
-                        $url .= '?v=' . filemtime($fullPath);
-                    }
-
-                    return $url;
-                } catch (\Exception $e) {
-                    // Fall through
-                }
-            } else {
-                $this->avatar = null;
-                $this->save();
+            $resolved = $this->resolvePublicMediaPath($this->avatar, ['avatars', 'tutors/headshots']);
+            if ($resolved) {
+                return $resolved;
             }
         }
 
@@ -354,7 +370,27 @@ class User extends Authenticatable implements MustVerifyEmail
             return $this->google_avatar;
         }
 
-        // 3. Fallback to UI Avatars
+        // 3. Fall back to tutor headshot if already loaded and present
+        if ($this->relationLoaded('tutorProfile') && $this->tutorProfile && !empty($this->tutorProfile->headshot_path)) {
+            return $this->resolvePublicMediaPath($this->tutorProfile->headshot_path, ['avatars', 'tutors/headshots']);
+        }
+
+        return null;
+    }
+
+    /**
+     * Get the user's custom avatar URL without UI-Avatars fallback, or null if none is set.
+     */
+    public function getCustomAvatarUrlAttribute(): ?string
+    {
+        return $this->resolveStoredAvatarUrl();
+    }
+
+    /**
+     * Get the user's avatar URL
+     */
+    public function getAvatarUrlAttribute()
+    {
         return $this->getAvatarWithFallback();
     }
 
@@ -378,32 +414,12 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function getAvatarWithFallback($size = 40)
     {
-        // 1. Prioritize user's custom uploaded avatar if available
-        if ($this->avatar) {
-            if (preg_match('/^https?:\/\//', $this->avatar)) {
-                return $this->avatar;
-            }
-
-            if (!preg_match('/^tmp\//', $this->avatar) && preg_match('/^avatars\//', $this->avatar)) {
-                try {
-                    $url = secure_asset('storage/' . ltrim($this->avatar, '/'));
-                    $fullPath = storage_path('app/public/' . $this->avatar);
-                    if (file_exists($fullPath)) {
-                        $url .= '?v=' . filemtime($fullPath);
-                    }
-                    return $url;
-                } catch (\Exception $e) {
-                    // Fall through
-                }
-            }
+        $resolved = $this->resolveStoredAvatarUrl();
+        if ($resolved) {
+            return $resolved;
         }
 
-        // 2. Fall back to Google avatar if available
-        if ($this->google_avatar) {
-            return $this->google_avatar;
-        }
-
-        // 3. Fallback to UI Avatars service
+        // Fallback to UI Avatars service
         $name = urlencode($this->name ?? 'User');
         return "https://ui-avatars.com/api/?name={$name}&size={$size}&background=random&color=fff&bold=true";
     }

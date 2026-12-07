@@ -563,16 +563,8 @@
         'Remedial',
         'Tertiary',
     ];
-    $fallbackAvatarUrl = $user->getAvatarWithFallback(80);
     $initialsAvatarUrl = 'https://ui-avatars.com/api/?name=' . urlencode($user->name ?? 'Tutor') . '&size=80&background=random&color=fff&bold=true';
-    $profilePhotoUrl = $fallbackAvatarUrl;
-    if (!empty($tutorProfile->headshot_path)) {
-        if (preg_match('/^https?:\/\//', $tutorProfile->headshot_path)) {
-            $profilePhotoUrl = $tutorProfile->headshot_path;
-        } elseif (\Illuminate\Support\Facades\Storage::disk('public')->exists($tutorProfile->headshot_path)) {
-            $profilePhotoUrl = asset('storage/' . ltrim($tutorProfile->headshot_path, '/'));
-        }
-    }
+    $profilePhotoUrl = $user->getAvatarWithFallback(80);
 @endphp
 
 <div class="profile-wrap">
@@ -635,7 +627,7 @@
                              data-fallback-avatar="{{ $initialsAvatarUrl }}">
                         <div>
                             <p class="profile-photo-name">{{ $user->name }}</p>
-                            <p class="profile-photo-hint" id="headshotSelectedLabel">JPG or PNG, max 5MB</p>
+                            <p class="profile-photo-hint" id="headshotSelectedLabel">Synced with your account photo &bull; JPG, PNG or WebP, max 5MB</p>
                         </div>
                     </div>
                     <label for="profileHeadshotInput" class="btn-outline-blue" style="cursor: pointer;">
@@ -644,7 +636,7 @@
                     <input type="file"
                            id="profileHeadshotInput"
                            name="headshot_file"
-                           accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                            style="display: none;">
                 </div>
 

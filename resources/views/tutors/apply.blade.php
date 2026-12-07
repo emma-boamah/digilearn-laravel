@@ -159,28 +159,36 @@
                             <textarea name="bio" id="bio" rows="5" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" required placeholder="Hi, I'm... ">{{ old('bio') }}</textarea>
                         </div>
 
+                        @php
+                            $existingProfilePhotoUrl = auth()->user()?->custom_avatar_url;
+                        @endphp
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">Professional Headshot <span class="text-red-500">*</span></label>
-                            <p class="text-xs text-gray-500 mb-2">A friendly, professional portrait with good lighting and clear view of your face. No selfies or group photos.</p>
-                            <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-xl hover:border-blue-400 transition-colors bg-gray-50 cursor-pointer" id="headshot_dropzone" onclick="document.getElementById('headshot_file').click()">
-                                <div class="space-y-2 text-center" id="headshot_placeholder">
+                            <label class="block text-sm font-medium text-gray-700">
+                                Professional Headshot
+                                @if(!$existingProfilePhotoUrl)
+                                    <span class="text-red-500">*</span>
+                                @endif
+                            </label>
+                            <p class="text-xs text-gray-500 mb-2">A friendly, professional portrait with good lighting and clear view of your face. Shared across your account and tutor profile.</p>
+                            <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 {{ $existingProfilePhotoUrl ? 'border-blue-500 bg-blue-50/20' : 'border-gray-300 bg-gray-50' }} border-dashed rounded-xl hover:border-blue-400 transition-colors cursor-pointer" id="headshot_dropzone" onclick="document.getElementById('headshot_file').click()">
+                                <div class="space-y-2 text-center {{ $existingProfilePhotoUrl ? 'hidden' : '' }}" id="headshot_placeholder">
                                     <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 mx-auto flex items-center justify-center text-xl">
                                         <i class="fa-solid fa-camera"></i>
                                     </div>
                                     <div class="flex text-sm text-gray-600 justify-center">
                                         <span class="font-semibold text-blue-600 hover:text-blue-500">
                                             <span>Click to upload headshot</span>
-                                            <input id="headshot_file" name="headshot_file" type="file" class="sr-only" accept="image/*" required onchange="handleHeadshotPreview(this)">
+                                            <input id="headshot_file" name="headshot_file" type="file" class="sr-only" accept="image/*" {{ $existingProfilePhotoUrl ? '' : 'required' }} onchange="handleHeadshotPreview(this)">
                                         </span>
                                     </div>
-                                    <p class="text-xs text-gray-400">PNG, JPG up to 5MB</p>
+                                    <p class="text-xs text-gray-400">PNG, JPG, WebP up to 5MB</p>
                                 </div>
 
                                 <!-- Headshot Live Preview Box -->
-                                <div id="headshot_preview_box" class="hidden flex-col items-center justify-center">
-                                    <img id="headshot_preview_img" src="" alt="Headshot Preview" class="w-24 h-24 rounded-full object-cover mb-2 border-2 border-blue-500 shadow-md">
+                                <div id="headshot_preview_box" class="{{ $existingProfilePhotoUrl ? 'flex' : 'hidden' }} flex-col items-center justify-center">
+                                    <img id="headshot_preview_img" src="{{ $existingProfilePhotoUrl ?? '' }}" alt="Headshot Preview" class="w-24 h-24 rounded-full object-cover mb-2 border-2 border-blue-500 shadow-md">
                                     <div class="flex items-center gap-2">
-                                        <span class="text-xs font-semibold text-gray-700" id="headshot_filename"></span>
+                                        <span class="text-xs font-semibold text-gray-700" id="headshot_filename">{{ $existingProfilePhotoUrl ? 'Current profile photo' : '' }}</span>
                                         <button type="button" class="text-xs font-bold text-blue-600 hover:text-blue-800 bg-white px-2 py-0.5 rounded border border-gray-200 shadow-2xs" onclick="event.stopPropagation(); document.getElementById('headshot_file').click()">Change</button>
                                     </div>
                                 </div>
