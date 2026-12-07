@@ -4257,21 +4257,66 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background-color: rgba(0, 0, 0, 0.3);
-        opacity: 0;
-        transition: opacity 0.2s ease;
+        background-color: rgba(0, 0, 0, 0.28);
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        cursor: pointer;
+        transition: opacity 0.2s ease, background-color 0.2s ease;
+    }
+
+    .csp-video-card.playing .csp-play-overlay {
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
+    .csp-video-card:hover .csp-play-overlay {
+        background-color: rgba(0, 0, 0, 0.42);
     }
 
     .csp-play-icon {
-        width: 64px;
-        height: 64px;
+        width: 68px;
+        height: 68px;
+        padding: 18px;
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.78);
         color: white;
-        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
-        transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
+        transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.2s ease;
     }
 
     .csp-video-card:hover .csp-play-icon {
-        transform: scale(1.15);
+        transform: scale(1.1);
+        background: #2677B8;
+    }
+
+    .video-unmute-btn {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        z-index: 12;
+        display: none;
+        align-items: center;
+        gap: 0.45rem;
+        background: rgba(15, 23, 42, 0.82);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(6px);
+        padding: 0.42rem 0.85rem;
+        border-radius: 9999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .video-unmute-btn.visible {
+        display: inline-flex;
+    }
+
+    .video-unmute-btn:hover {
+        background: #2677B8;
+        transform: translateY(-1px);
     }
 
     .csp-debug-info {
@@ -4821,6 +4866,10 @@
                 </button>
                 <!-- Enhanced Video Player using VideoFacadeManager -->
                 <div class="video-container">
+                    <button id="videoUnmuteBtn" type="button" class="video-unmute-btn" aria-label="Unmute lesson video">
+                        <i class="fa-solid fa-volume-xmark"></i>
+                        <span>Tap to unmute</span>
+                    </button>
                     <!-- Video Controls: Theater Mode and Full Screen -->
                     <div class="video-overlay-controls">
                         <button id="theaterModeToggle" type="button" class="video-control-btn" title="Theater mode (t)" aria-label="Toggle Theater Mode">
@@ -5603,76 +5652,157 @@
     }
 
     /**
-     * Click-to-play for the main lesson video on lesson-view page.
-     * Replaces the thumbnail + play overlay with a full interactive player embed.
+     * Initialize main lesson video player with policy-compliant muted autoplay and one-click unmute.
+     * Supports YouTube, Vimeo, Mux, and Local HTML5 video sources, plus click-to-play fallback.
      */
-    // Expose globally so it can be called immediately
-    window.initializeMainLessonVideo = function() {
+    window.initializeMainLessonVideo = function(options = {}) {
         const mainCard = document.querySelector('.lesson-main-video');
         if (!mainCard) return;
 
         const overlay = mainCard.querySelector('.play-overlay, .csp-play-overlay');
         const thumbnail = mainCard.querySelector('.video-facade-thumbnail, .csp-video-thumb');
         const preview = mainCard.querySelector('.video-preview, .csp-video-preview');
+        const unmuteBtn = document.getElementById('videoUnmuteBtn');
 
         if (!preview) return;
 
+        // Bind click-to-play fallback on overlay/card before player mounts
+        if (!mainCard.dataset.playClickBound) {
+            mainCard.dataset.playClickBound = 'true';
+            mainCard.addEventListener('click', (e) => {
+                if (e.target.closest('.video-overlay-controls, .video-unmute-btn')) return;
+                if (mainCard.dataset.playerInitialized !== 'true') {
+                    window.initializeMainLessonVideo({ unmuted: true });
+                } else {
+                    const existingMedia = preview.querySelector('video, mux-player');
+                    if (existingMedia && existingMedia.paused && typeof existingMedia.play === 'function') {
+                        existingMedia.play().catch(() => {});
+                    }
+                }
+            });
+        }
+
+        if (mainCard.dataset.playerInitialized === 'true') return;
+
         const videoSource = mainCard.dataset.videoSource;
-        const externalVideoId = mainCard.dataset.externalVideoId;
-        const vimeoId = mainCard.dataset.vimeoId;
+        let externalVideoId = mainCard.dataset.externalVideoId;
+        let vimeoId = mainCard.dataset.vimeoId;
         const muxPlaybackId = mainCard.dataset.muxPlaybackId;
         const videoPath = mainCard.dataset.videoPath;
 
-        let iframe;
+        if (!externalVideoId && videoSource === 'youtube' && videoPath) {
+            const ytMatch = videoPath.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/))([^#&?]+)/);
+            if (ytMatch) externalVideoId = ytMatch[1];
+        }
+        if (!vimeoId && videoSource === 'vimeo' && videoPath) {
+            const vimeoMatch = videoPath.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+            if (vimeoMatch) vimeoId = vimeoMatch[1];
+        }
+
+        const startMuted = !options.unmuted;
+        let playerEl = null;
 
         if (videoSource === 'youtube' && externalVideoId) {
-            iframe = document.createElement('iframe');
-            // Removed autoplay=1 so it acts as a normal player the user can click
-            iframe.src = `https://www.youtube.com/embed/${externalVideoId}?rel=0&modestbranding=1&enablejsapi=1&origin=${window.location.origin}`;
-            iframe.allow = 'encrypted-media; fullscreen';
+            const iframe = document.createElement('iframe');
+            const muteParam = startMuted ? '&mute=1' : '';
+            iframe.src = `https://www.youtube.com/embed/${externalVideoId}?autoplay=1${muteParam}&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
+            iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
             iframe.allowFullscreen = true;
             iframe.frameBorder = '0';
             iframe.style.cssText = 'width:100%;height:100%;position:absolute;top:0;left:0;z-index:4;';
             preview.appendChild(iframe);
+            playerEl = iframe;
         } else if (videoSource === 'vimeo' && vimeoId) {
-            iframe = document.createElement('iframe');
-            // Include parameters to hide logo (badge=0), embed button, share button, title, byline, portrait
-            iframe.src = `https://player.vimeo.com/video/${vimeoId}?dnt=1&title=0&byline=0&portrait=0&badge=0&buttons.embed=0&buttons.share=0&buttons.like=0`;
+            const iframe = document.createElement('iframe');
+            const mutedParam = startMuted ? '&muted=1' : '';
+            iframe.src = `https://player.vimeo.com/video/${vimeoId}?autoplay=1${mutedParam}&playsinline=1&dnt=1&title=0&byline=0&portrait=0&badge=0&buttons.embed=0&buttons.share=0&buttons.like=0`;
             iframe.allow = 'autoplay; fullscreen; picture-in-picture';
             iframe.allowFullscreen = true;
             iframe.frameBorder = '0';
             iframe.style.cssText = 'width:100%;height:100%;position:absolute;top:0;left:0;z-index:4;';
             preview.appendChild(iframe);
+            playerEl = iframe;
         } else if (videoSource === 'mux' && muxPlaybackId) {
-            const video = document.createElement('video');
-            video.src = `https://stream.mux.com/${muxPlaybackId}.m3u8`;
-            video.controls = true;
-            video.playsInline = true;
-            video.style.cssText = 'width:100%;height:100%;position:absolute;top:0;left:0;z-index:4;object-fit:contain;background:#000;';
-            preview.appendChild(video);
-            iframe = video; // Store reference for event
+            const muxPlayer = document.createElement('mux-player');
+            muxPlayer.setAttribute('playback-id', muxPlaybackId);
+            muxPlayer.setAttribute('stream-type', 'on-demand');
+            muxPlayer.setAttribute('playsinline', '');
+            muxPlayer.setAttribute('autoplay', '');
+            muxPlayer.autoplay = true;
+            muxPlayer.muted = startMuted;
+            if (startMuted) muxPlayer.setAttribute('muted', '');
+            muxPlayer.style.cssText = 'width:100%;height:100%;position:absolute;top:0;left:0;z-index:4;background:#000;';
+            preview.appendChild(muxPlayer);
+            playerEl = muxPlayer;
         } else if (videoPath) {
-            // Local video or fallback
             const video = document.createElement('video');
             video.src = videoPath;
             video.controls = true;
             video.playsInline = true;
+            video.autoplay = true;
+            video.muted = startMuted;
             video.style.cssText = 'width:100%;height:100%;position:absolute;top:0;left:0;z-index:4;object-fit:contain;background:#000;';
             preview.appendChild(video);
-            iframe = video; // Store reference for event
+            playerEl = video;
+
+            video.play().catch((err) => {
+                console.warn('Autoplay prevented for local video, showing play overlay:', err);
+                mainCard.classList.remove('playing');
+                if (overlay) overlay.style.display = 'flex';
+            });
         }
 
-        // Hide the custom thumbnail and play overlay, show the native player immediately
+        if (!playerEl) {
+            return;
+        }
+
+        mainCard.dataset.playerInitialized = 'true';
+
         if (overlay) overlay.style.display = 'none';
         if (thumbnail) thumbnail.style.opacity = '0';
         preview.style.opacity = '1';
         mainCard.classList.add('playing');
 
-        // Dispatch event so progress tracking can detect the player immediately
+        if (unmuteBtn) {
+            if (startMuted) {
+                unmuteBtn.classList.add('visible');
+            }
+
+            if (!unmuteBtn.dataset.bound) {
+                unmuteBtn.dataset.bound = 'true';
+                unmuteBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+
+                    if (videoSource === 'youtube') {
+                        if (typeof videoProgressTracker !== 'undefined' && videoProgressTracker?.youtubePlayer?.unMute) {
+                            videoProgressTracker.youtubePlayer.unMute();
+                            videoProgressTracker.youtubePlayer.setVolume(100);
+                        } else if (playerEl.contentWindow) {
+                            playerEl.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
+                            playerEl.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
+                        }
+                    } else if (videoSource === 'vimeo') {
+                        const vPlayer = (typeof videoProgressTracker !== 'undefined' && videoProgressTracker?.vimeoPlayer)
+                            ? videoProgressTracker.vimeoPlayer
+                            : (typeof Vimeo !== 'undefined' ? new Vimeo.Player(playerEl) : null);
+                        if (vPlayer) {
+                            vPlayer.setMuted(false).catch(() => {});
+                            vPlayer.setVolume(1).catch(() => {});
+                        }
+                    } else {
+                        playerEl.muted = false;
+                        playerEl.volume = 1;
+                    }
+
+                    unmuteBtn.classList.remove('visible');
+                });
+            }
+        }
+
         window.dispatchEvent(new CustomEvent('mainVideoStarted', {
-            detail: { source: videoSource, element: iframe }
+            detail: { source: videoSource, element: playerEl }
         }));
-    }
+    };
 
     function initializeVideoControls() {
         initializeTheaterMode();
@@ -8907,8 +9037,8 @@
         init() {
             console.log('Initializing VideoProgressTracker with duration:', this.totalDuration);
 
-            if (this.videoElement.tagName === 'VIDEO') {
-                console.log('Detected HTML5 video element');
+            if (this.videoElement.tagName === 'VIDEO' || this.videoElement.tagName === 'MUX-PLAYER') {
+                console.log('Detected HTML5/Mux media element');
                 this.initHTML5Video();
             } else if (this.videoElement.tagName === 'IFRAME') {
                 console.log('Detected iframe element');
@@ -9025,6 +9155,7 @@
             try {
                 // Use Vimeo Player API
                 const player = new Vimeo.Player(this.videoElement);
+                this.vimeoPlayer = player;
 
                 player.on('play', () => {
                     console.log('✓ Vimeo video PLAYING - STARTING TRACKER');
@@ -9513,6 +9644,7 @@
                 });
             }
         });
+    });
 </script>
 @include('components.guest-tracking-prompt-modal')
 @include('components.search-autocomplete')
