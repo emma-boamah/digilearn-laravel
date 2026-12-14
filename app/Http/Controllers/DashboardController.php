@@ -3691,7 +3691,7 @@ class DashboardController extends Controller
     private function getSubjectsFromLessons($lessons)
     {
         $subjects = [];
-        $allSubjects = Subject::all();
+        $allSubjects = Subject::approved()->get();
 
         $subjectIcons = [
             'Mathematics' => 'fas fa-calculator',
@@ -3736,7 +3736,7 @@ class DashboardController extends Controller
     private function getSubjectsFromCourses($courses)
     {
         $subjects = [];
-        $allSubjects = Subject::all();
+        $allSubjects = Subject::approved()->get();
 
         $subjectIcons = [
             'Computer Science' => 'fas fa-laptop-code',

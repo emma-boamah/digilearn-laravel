@@ -392,6 +392,40 @@
         color: #60a5fa;
     }
 
+    .subject-pending-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.12rem 0.45rem;
+        border-radius: 9999px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        background: rgba(245, 158, 11, 0.14);
+        color: #b45309;
+        margin-left: 0.35rem;
+    }
+    [data-theme="dark"] .subject-pending-pill {
+        color: #fbbf24;
+    }
+
+    .custom-subject-pick-btn {
+        display: none;
+        align-items: center;
+        gap: 0.4rem;
+        margin-top: 0.65rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: 8px;
+        border: 1px dashed var(--secondary-blue);
+        background: rgba(38, 119, 184, 0.08);
+        color: var(--secondary-blue);
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .custom-subject-pick-btn:hover {
+        background: rgba(38, 119, 184, 0.15);
+    }
+
     .primary-subject-callout {
         display: flex;
         align-items: flex-start;
@@ -606,12 +640,183 @@
         display: block;
     }
 
+    /* Danger Zone */
+    .danger-card {
+        margin-top: 1.5rem;
+        background: var(--bg-surface);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        border-radius: 14px;
+        padding: 1.35rem 1.5rem;
+        box-shadow: var(--shadow-sm);
+    }
+    .danger-card-head {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        margin-bottom: 0.35rem;
+        color: #dc2626;
+        font-size: 1rem;
+        font-weight: 700;
+    }
+    [data-theme="dark"] .danger-card {
+        border-color: rgba(248, 113, 113, 0.32);
+    }
+    [data-theme="dark"] .danger-card-head {
+        color: #f87171;
+    }
+    .danger-card-sub {
+        color: var(--text-muted);
+        font-size: 0.84rem;
+        margin-bottom: 1.05rem;
+    }
+    .danger-blocker-banner {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        padding: 0.8rem 0.95rem;
+        border-radius: 10px;
+        background: rgba(245, 158, 11, 0.1);
+        border: 1px solid rgba(245, 158, 11, 0.32);
+        color: #b45309;
+        font-size: 0.82rem;
+        line-height: 1.45;
+        margin-bottom: 1rem;
+    }
+    [data-theme="dark"] .danger-blocker-banner {
+        background: rgba(245, 158, 11, 0.14);
+        color: #fcd34d;
+    }
+    .danger-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.95rem 0;
+        border-top: 1px solid var(--gray-200);
+    }
+    .danger-row-title {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--text-main);
+        margin-bottom: 0.2rem;
+    }
+    .danger-row-desc {
+        font-size: 0.81rem;
+        color: var(--text-muted);
+        line-height: 1.45;
+        max-width: 560px;
+    }
+    .btn-danger-outline {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.58rem 1rem;
+        border-radius: 9px;
+        border: 1px solid rgba(220, 38, 38, 0.45);
+        background: transparent;
+        color: #dc2626;
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+    .btn-danger-outline:hover:not(:disabled) {
+        background: rgba(220, 38, 38, 0.08);
+        border-color: #dc2626;
+    }
+    .btn-danger-solid {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.58rem 1.05rem;
+        border-radius: 9px;
+        border: none;
+        background: #dc2626;
+        color: #ffffff;
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s ease;
+    }
+    .btn-danger-solid:hover:not(:disabled) {
+        background: #b91c1c;
+    }
+    .btn-danger-outline:disabled,
+    .btn-danger-solid:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    [data-theme="dark"] .btn-danger-outline {
+        color: #f87171;
+        border-color: rgba(248, 113, 113, 0.45);
+    }
+    .danger-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 1300;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: rgba(15, 23, 42, 0.65);
+        backdrop-filter: blur(3px);
+    }
+    .danger-modal-backdrop.open {
+        display: flex;
+    }
+    .danger-modal {
+        width: 100%;
+        max-width: 440px;
+        background: var(--bg-surface);
+        border: 1px solid var(--gray-200);
+        border-radius: 14px;
+        padding: 1.45rem;
+        box-shadow: var(--shadow-lg);
+    }
+    .danger-modal-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #dc2626;
+        margin-bottom: 0.4rem;
+    }
+    [data-theme="dark"] .danger-modal-title {
+        color: #f87171;
+    }
+    .danger-modal-desc {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        line-height: 1.5;
+        margin-bottom: 1rem;
+    }
+    .danger-modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.65rem;
+        margin-top: 1.15rem;
+    }
+    .btn-neutral-outline {
+        padding: 0.55rem 0.95rem;
+        border-radius: 9px;
+        border: 1px solid var(--gray-200);
+        background: transparent;
+        color: var(--text-main);
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
     @media (max-width: 720px) {
         .profile-wrap {
             padding: 1.15rem 0.75rem 2rem 0.75rem;
         }
         .profile-grid-2 {
             grid-template-columns: 1fr;
+        }
+        .danger-row {
+            flex-direction: column;
+            align-items: flex-start;
         }
     }
 </style>
@@ -640,6 +845,12 @@
     @if(session('success'))
         <div class="profile-alert profile-alert-success">
             <i class="fa-solid fa-circle-check" style="margin-right: 0.45rem;"></i> {{ session('success') }}
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="profile-alert profile-alert-error">
+            <i class="fa-solid fa-triangle-exclamation" style="margin-right: 0.45rem;"></i> {{ session('error') }}
         </div>
     @endif
 
@@ -767,6 +978,82 @@
                 </div>
             </div>
         </form>
+
+        @php
+            $activeBookingsCount = (int) ($deletionBlockers['active_bookings'] ?? 0);
+            $pendingPayoutsCount = (int) ($deletionBlockers['pending_payouts'] ?? 0);
+            $hasDeletionBlockers = $activeBookingsCount > 0 || $pendingPayoutsCount > 0;
+        @endphp
+        <div class="danger-card" id="tutorDangerZone">
+            <div class="danger-card-head">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span>Danger Zone</span>
+            </div>
+            <p class="danger-card-sub">
+                Choose whether you want to stop tutoring on DigiLearn or permanently close your entire user account.
+            </p>
+
+            @if($hasDeletionBlockers)
+                <div class="danger-blocker-banner">
+                    <i class="fa-solid fa-circle-info" style="margin-top: 0.15rem; flex-shrink: 0;"></i>
+                    <div>
+                        Deletion is temporarily locked because you currently have
+                        @if($activeBookingsCount > 0)
+                            <strong>{{ $activeBookingsCount }} active booking(s)</strong>
+                        @endif
+                        @if($activeBookingsCount > 0 && $pendingPayoutsCount > 0)
+                            and
+                        @endif
+                        @if($pendingPayoutsCount > 0)
+                            <strong>{{ $pendingPayoutsCount }} pending payout(s)</strong>
+                        @endif.
+                        Complete or cancel active sessions and wait for payouts to finish first.
+                    </div>
+                </div>
+            @endif
+
+            <div class="danger-row">
+                <div>
+                    <div class="danger-row-title">Delete Tutor Profile Only</div>
+                    <div class="danger-row-desc">
+                        Removes your public tutor listing, subjects, rates, availability, and KYC verification files. Your DigiLearn account stays active.
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    class="btn-danger-outline"
+                    data-open-delete-modal
+                    data-action="{{ route('tutors.profile.destroyProfile') }}"
+                    data-title="Delete Tutor Profile?"
+                    data-description="Your tutor listing, subjects, availability, and verification documents will be permanently removed. Your DigiLearn user account will remain active."
+                    data-btn-label="Delete Tutor Profile"
+                    @if($hasDeletionBlockers) disabled @endif
+                >
+                    <i class="fa-solid fa-user-slash"></i> Delete Tutor Profile
+                </button>
+            </div>
+
+            <div class="danger-row">
+                <div>
+                    <div class="danger-row-title">Delete Entire Account &amp; Tutor Profile</div>
+                    <div class="danger-row-desc">
+                        Permanently removes your tutor profile and deactivates your DigiLearn account. You will be signed out immediately.
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    class="btn-danger-solid"
+                    data-open-delete-modal
+                    data-action="{{ route('tutors.profile.destroyAccount') }}"
+                    data-title="Delete Entire Account?"
+                    data-description="This permanently deletes your tutor profile and your DigiLearn account. Completed payment/session logs remain preserved only where required for accounting compliance."
+                    data-btn-label="Delete Account"
+                    @if($hasDeletionBlockers) disabled @endif
+                >
+                    <i class="fa-solid fa-trash-can"></i> Delete Account
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- Tab 2: Subjects & Rates -->
@@ -806,8 +1093,12 @@
                                 <span>{{ $subject->name }}</span>
                             </button>
                         @endforeach
-                        <span id="noMoreSubjectsMsg" style="font-size: 0.82rem; color: var(--gray-500); display: none;">All available subjects added.</span>
+                        <span id="noMoreSubjectsMsg" style="font-size: 0.82rem; color: var(--gray-500); display: none;">No matching subjects in list.</span>
                     </div>
+                    <button type="button" id="addCustomSubjectBtn" class="custom-subject-pick-btn">
+                        <i class="fa-solid fa-plus"></i>
+                        <span id="addCustomSubjectLabel">Add custom subject</span>
+                    </button>
                 </div>
 
                 <!-- Primary Subject Guidance Callout -->
@@ -828,7 +1119,7 @@
                             $rate = old("rates.{$subject->id}", $tutorSubjects[$subject->id] ?? 50.00);
                             $level = old("levels.{$subject->id}", $tutorSubjectLevels[$subject->id] ?? 'All Levels');
                         @endphp
-                        <div class="subject-card {{ $isPrimary ? 'is-primary' : '' }}" data-selected-card="{{ $subject->id }}" data-card-title="{{ $subject->name }}" style="{{ $isSelected ? '' : 'display: none;' }}">
+                        <div class="subject-card {{ $isPrimary ? 'is-primary' : '' }}" data-selected-card="{{ $subject->id }}" data-card-title="{{ $subject->name }}" data-subject-active="{{ $isSelected ? '1' : '0' }}" style="{{ $isSelected ? '' : 'display: none;' }}">
                             <input type="checkbox"
                                 name="subjects[]"
                                 value="{{ $subject->id }}"
@@ -842,7 +1133,12 @@
                                 @checked($isPrimary)
                                 style="display: none;">
                             <div class="subject-card-head">
-                                <span class="subject-name">{{ $subject->name }}</span>
+                                <span class="subject-name">
+                                    {{ $subject->name }}
+                                    @if($subject->status === \App\Models\Subject::STATUS_PENDING)
+                                        <span class="subject-pending-pill">Pending Review</span>
+                                    @endif
+                                </span>
                                 <button type="button" class="subject-remove-btn tutor-compact-btn" data-remove-subject="{{ $subject->id }}" title="Remove subject">
                                     <i class="fa-regular fa-trash-can"></i>
                                 </button>
@@ -1077,32 +1373,59 @@
         const emptyBox = document.getElementById('emptySubjectsBox');
         const primaryCallout = document.getElementById('primarySubjectCallout');
         const noMoreMsg = document.getElementById('noMoreSubjectsMsg');
+        const addCustomBtn = document.getElementById('addCustomSubjectBtn');
+        const addCustomLabel = document.getElementById('addCustomSubjectLabel');
+        const subjectsGrid = document.getElementById('selectedSubjectsGrid');
+        const levelOptions = @json($educationLevelOptions);
         const undoToast = document.getElementById('undoSubjectToast');
         const undoToastLabel = document.getElementById('undoToastLabel');
         const undoToastBtn = document.getElementById('undoToastBtn');
         let lastRemovedSubjectId = null;
         let undoTimeout = null;
+        let customSubjectSeq = 0;
+
+        function getActiveCards() {
+            return Array.from(document.querySelectorAll('[data-selected-card][data-subject-active="1"]'));
+        }
 
         function refreshSubjectCounts() {
-            const checkedCount = document.querySelectorAll('[data-subject-checkbox]:checked').length;
-            if (countBadge) countBadge.textContent = checkedCount;
-            if (emptyBox) emptyBox.style.display = checkedCount === 0 ? '' : 'none';
-            if (primaryCallout) primaryCallout.style.display = checkedCount === 0 ? 'none' : 'flex';
+            const activeCards = getActiveCards();
+            const activeCount = activeCards.length;
+            if (countBadge) countBadge.textContent = activeCount;
+            if (emptyBox) emptyBox.style.display = activeCount === 0 ? '' : 'none';
+            if (primaryCallout) primaryCallout.style.display = activeCount === 0 ? 'none' : 'flex';
 
-            const filterTerm = (searchInput?.value || '').trim().toLowerCase();
+            const rawTerm = (searchInput?.value || '').trim().replace(/\s+/g, ' ');
+            const filterTerm = rawTerm.toLowerCase();
             let visiblePoolCount = 0;
+            let exactPoolMatch = false;
+
             document.querySelectorAll('[data-pick-subject]').forEach((btn) => {
                 const id = btn.dataset.pickSubject;
                 const checkbox = document.querySelector(`[data-subject-checkbox="${id}"]`);
                 const alreadySelected = checkbox && checkbox.checked;
+                if (filterTerm && btn.dataset.subjectName === filterTerm) {
+                    exactPoolMatch = true;
+                }
                 const matchesSearch = !filterTerm || btn.dataset.subjectName.includes(filterTerm);
                 const shouldShow = !alreadySelected && matchesSearch;
                 btn.style.display = shouldShow ? 'inline-flex' : 'none';
                 if (shouldShow) visiblePoolCount++;
             });
 
+            const activeExactMatch = activeCards.some((card) => (card.dataset.cardTitle || '').trim().toLowerCase() === filterTerm);
+
             if (noMoreMsg) {
                 noMoreMsg.style.display = visiblePoolCount === 0 ? 'inline' : 'none';
+            }
+
+            if (addCustomBtn && addCustomLabel) {
+                const canAddCustom = rawTerm.length >= 2 && !exactPoolMatch && !activeExactMatch;
+                addCustomBtn.style.display = canAddCustom ? 'inline-flex' : 'none';
+                if (canAddCustom) {
+                    addCustomLabel.textContent = `Add custom subject "${rawTerm}" (Pending admin review)`;
+                    addCustomBtn.dataset.customName = rawTerm;
+                }
             }
         }
 
@@ -1122,18 +1445,19 @@
         }
 
         function ensureValidPrimarySubject(markDirty = false) {
-            const selectedCheckboxes = Array.from(document.querySelectorAll('[data-subject-checkbox]:checked'));
-            if (selectedCheckboxes.length === 0) {
+            const activeCards = getActiveCards();
+            if (activeCards.length === 0) {
                 document.querySelectorAll('[data-primary-radio]').forEach((radio) => { radio.checked = false; });
                 document.querySelectorAll('[data-selected-card]').forEach((card) => card.classList.remove('is-primary'));
                 return;
             }
-            const hasActivePrimary = selectedCheckboxes.some((cb) => {
-                const radio = document.querySelector(`[data-primary-radio="${cb.value}"]`);
+            const hasActivePrimary = activeCards.some((card) => {
+                const cardId = card.dataset.selectedCard;
+                const radio = card.querySelector(`[data-primary-radio="${cardId}"]`);
                 return radio && radio.checked;
             });
             if (!hasActivePrimary) {
-                setPrimarySubject(selectedCheckboxes[0].value, markDirty);
+                setPrimarySubject(activeCards[0].dataset.selectedCard, markDirty);
             }
         }
 
@@ -1141,7 +1465,96 @@
             const checkbox = document.querySelector(`[data-subject-checkbox="${id}"]`);
             const card = document.querySelector(`[data-selected-card="${id}"]`);
             if (checkbox) checkbox.checked = true;
-            if (card) card.style.display = 'flex';
+            if (card) {
+                card.dataset.subjectActive = '1';
+                card.style.display = 'flex';
+            }
+            ensureValidPrimarySubject(false);
+            setSectionDirty('subjects', true);
+            refreshSubjectCounts();
+        }
+
+        function addCustomSubjectCard(rawName) {
+            if (!subjectsGrid || !rawName) return;
+            const idx = customSubjectSeq++;
+            const cardKey = `custom:${idx}`;
+
+            const card = document.createElement('div');
+            card.className = 'subject-card';
+            card.dataset.selectedCard = cardKey;
+            card.dataset.cardTitle = rawName;
+            card.dataset.subjectActive = '1';
+
+            const nameHidden = document.createElement('input');
+            nameHidden.type = 'hidden';
+            nameHidden.name = `custom_subjects[${idx}][name]`;
+            nameHidden.value = rawName;
+
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'primary_subject_id';
+            radio.value = cardKey;
+            radio.dataset.primaryRadio = cardKey;
+            radio.style.display = 'none';
+
+            const head = document.createElement('div');
+            head.className = 'subject-card-head';
+
+            const titleSpan = document.createElement('span');
+            titleSpan.className = 'subject-name';
+            titleSpan.textContent = rawName;
+
+            const pendingPill = document.createElement('span');
+            pendingPill.className = 'subject-pending-pill';
+            pendingPill.textContent = 'Pending Review';
+            titleSpan.appendChild(pendingPill);
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'subject-remove-btn tutor-compact-btn';
+            removeBtn.title = 'Remove custom subject';
+            removeBtn.innerHTML = '<i class="fa-regular fa-trash-can"></i>';
+            removeBtn.addEventListener('click', () => {
+                card.remove();
+                ensureValidPrimarySubject(false);
+                setSectionDirty('subjects', true);
+                refreshSubjectCounts();
+            });
+
+            head.appendChild(titleSpan);
+            head.appendChild(removeBtn);
+
+            const rateGroup = document.createElement('div');
+            rateGroup.className = 'rate-input-group';
+            rateGroup.innerHTML = `<span class="rate-affix">GHS</span><input type="number" step="0.50" min="0" name="custom_subjects[${idx}][rate]" value="50.00" class="rate-input-inner"><span class="rate-affix">/ hr</span>`;
+
+            const levelSelect = document.createElement('select');
+            levelSelect.name = `custom_subjects[${idx}][level]`;
+            levelSelect.className = 'level-select';
+            levelOptions.forEach((opt) => {
+                const option = document.createElement('option');
+                option.value = opt;
+                option.textContent = opt;
+                levelSelect.appendChild(option);
+            });
+
+            const primaryBtn = document.createElement('button');
+            primaryBtn.type = 'button';
+            primaryBtn.className = 'subject-primary-btn tutor-compact-btn';
+            primaryBtn.dataset.setPrimary = cardKey;
+            primaryBtn.innerHTML = `<i class="fa-solid fa-star"></i> <span data-primary-label="${cardKey}">Set as Primary</span>`;
+            primaryBtn.addEventListener('click', () => setPrimarySubject(cardKey, true));
+
+            card.appendChild(nameHidden);
+            card.appendChild(radio);
+            card.appendChild(head);
+            card.appendChild(rateGroup);
+            card.appendChild(levelSelect);
+            card.appendChild(primaryBtn);
+
+            subjectsGrid.appendChild(card);
+
+            if (searchInput) searchInput.value = '';
             ensureValidPrimarySubject(false);
             setSectionDirty('subjects', true);
             refreshSubjectCounts();
@@ -1189,6 +1602,13 @@
             searchInput.addEventListener('input', refreshSubjectCounts);
         }
 
+        if (addCustomBtn) {
+            addCustomBtn.addEventListener('click', () => {
+                const name = addCustomBtn.dataset.customName || '';
+                if (name) addCustomSubjectCard(name);
+            });
+        }
+
         document.querySelectorAll('[data-pick-subject]').forEach((btn) => {
             btn.addEventListener('click', () => addSubjectById(btn.dataset.pickSubject));
         });
@@ -1207,6 +1627,7 @@
                 if (checkbox) checkbox.checked = false;
                 if (radio) radio.checked = false;
                 if (card) {
+                    card.dataset.subjectActive = '0';
                     card.classList.remove('is-primary');
                     card.style.display = 'none';
                 }
@@ -1245,6 +1666,61 @@
                 setSectionDirty('profile', true);
             });
         }
+
+        // 7. Danger Zone confirmation modal
+        const deleteModal = document.getElementById('tutorDeleteModal');
+        const deleteForm = document.getElementById('tutorDeleteForm');
+        const deleteTitle = document.getElementById('tutorDeleteModalTitle');
+        const deleteDesc = document.getElementById('tutorDeleteModalDesc');
+        const deleteSubmitBtn = document.getElementById('tutorDeleteModalSubmit');
+        const deleteCancelBtn = document.getElementById('tutorDeleteModalCancel');
+
+        if (deleteModal && deleteForm) {
+            document.querySelectorAll('[data-open-delete-modal]').forEach((trigger) => {
+                trigger.addEventListener('click', () => {
+                    deleteForm.action = trigger.dataset.action || '';
+                    if (deleteTitle) deleteTitle.textContent = trigger.dataset.title || 'Confirm Deletion';
+                    if (deleteDesc) deleteDesc.textContent = trigger.dataset.description || '';
+                    if (deleteSubmitBtn) deleteSubmitBtn.textContent = trigger.dataset.btnLabel || 'Confirm Delete';
+                    deleteModal.classList.add('open');
+                });
+            });
+
+            if (deleteCancelBtn) {
+                deleteCancelBtn.addEventListener('click', () => deleteModal.classList.remove('open'));
+            }
+
+            deleteModal.addEventListener('click', (event) => {
+                if (event.target === deleteModal) deleteModal.classList.remove('open');
+            });
+        }
     });
 </script>
+
+<!-- Confirmation Modal for Tutor / Account Deletion -->
+<div id="tutorDeleteModal" class="danger-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tutorDeleteModalTitle">
+    <div class="danger-modal">
+        <div id="tutorDeleteModalTitle" class="danger-modal-title">Confirm Deletion</div>
+        <p id="tutorDeleteModalDesc" class="danger-modal-desc"></p>
+        <form id="tutorDeleteForm" method="POST" action="{{ route('tutors.profile.destroyProfile') }}">
+            @csrf
+            @method('DELETE')
+            @if(!empty($user->google_id))
+                <div class="form-field">
+                    <label for="deleteConfirmText">Type <strong>DELETE</strong> to confirm</label>
+                    <input type="text" id="deleteConfirmText" name="confirm_text" placeholder="DELETE" required autocomplete="off">
+                </div>
+            @else
+                <div class="form-field">
+                    <label for="deleteConfirmPassword">Enter your account password to confirm</label>
+                    <input type="password" id="deleteConfirmPassword" name="password" placeholder="Current password" required autocomplete="current-password">
+                </div>
+            @endif
+            <div class="danger-modal-actions">
+                <button type="button" id="tutorDeleteModalCancel" class="btn-neutral-outline">Cancel</button>
+                <button type="submit" id="tutorDeleteModalSubmit" class="btn-danger-solid">Confirm Delete</button>
+            </div>
+        </form>
+    </div>
+</div>
 @endsection

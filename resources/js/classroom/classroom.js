@@ -52,6 +52,17 @@ export function virtualClassroom(config = {}) {
         messages: Array.isArray(config.initialMessages) ? config.initialMessages : [],
         newMessage: '',
         raisedHands: [],
+        showChatEmojiPicker: false,
+        showReactionPicker: false,
+        activeEmojiCategory: 'classroom',
+        floatingReactions: [],
+        lastReactionSentAt: 0,
+        emojiCategories: {
+            classroom: ['👏', '👍', '❤️', '🎉', '🙌', '💡', '🔥', '✅', '❓', '✋', '🤩', '💯'],
+            expressions: ['😊', '😄', '😅', '🤔', '🧐', '😮', '🥳', '😎', '🙏', '🤝', '👀', '💪'],
+            study: ['📚', '📝', '✏️', '🎓', '📐', '🧮', '🔬', '🧪', '💻', '🧠', '⭐', '🏆'],
+        },
+        quickReactions: ['👏', '👍', '❤️', '🎉', '💡', '❓'],
 
         // Math formula helper
         mathInput: '\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}',
@@ -478,10 +489,79 @@ export function virtualClassroom(config = {}) {
             }
         },
 
+        toggleChatEmojiPicker() {
+            this.showChatEmojiPicker = !this.showChatEmojiPicker;
+            if (this.showChatEmojiPicker) {
+                this.showReactionPicker = false;
+            }
+        },
+
+        toggleReactionPicker() {
+            this.showReactionPicker = !this.showReactionPicker;
+            if (this.showReactionPicker) {
+                this.showChatEmojiPicker = false;
+            }
+        },
+
+        insertEmojiToChat(emoji) {
+            const input = this.$refs?.chatInput;
+            if (input && typeof input.selectionStart === 'number') {
+                const start = input.selectionStart;
+                const end = input.selectionEnd ?? start;
+                const current = this.newMessage || '';
+                this.newMessage = current.slice(0, start) + emoji + current.slice(end);
+                this.$nextTick(() => {
+                    const cursorPos = start + emoji.length;
+                    input.focus();
+                    input.setSelectionRange(cursorPos, cursorPos);
+                });
+            } else {
+                this.newMessage = (this.newMessage || '') + emoji;
+            }
+        },
+
+        isEmojiOnlyMessage(text) {
+            if (!text) return false;
+            const stripped = String(text).replace(/\s+/g, '');
+            if (!stripped) return false;
+            return /^(?:[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\u200D]){1,3}$/u.test(stripped);
+        },
+
+        sendQuickReaction(emoji) {
+            const now = Date.now();
+            if (now - this.lastReactionSentAt < 350) return;
+            this.lastReactionSentAt = now;
+
+            this.spawnFloatingReaction(emoji, this.currentUser.name || 'You');
+            this.sendSignal('reaction', { emoji });
+        },
+
+        spawnFloatingReaction(emoji, senderName) {
+            if (!emoji) return;
+            const id = 'rx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+            const offsetPct = 10 + Math.floor(Math.random() * 68);
+
+            if (this.floatingReactions.length >= 16) {
+                this.floatingReactions.shift();
+            }
+
+            this.floatingReactions.push({
+                id,
+                emoji,
+                senderName: senderName || 'Participant',
+                offsetPct,
+            });
+
+            setTimeout(() => {
+                this.floatingReactions = this.floatingReactions.filter((item) => item.id !== id);
+            }, 2100);
+        },
+
         // Chat Actions
         async sendMessage() {
             if (!this.newMessage.trim()) return;
 
+            this.showChatEmojiPicker = false;
             const msgText = this.newMessage.trim();
             this.newMessage = '';
 
@@ -612,6 +692,8 @@ export function virtualClassroom(config = {}) {
                 } else {
                     this.raisedHands = this.raisedHands.filter(u => Number(u.id) !== senderId);
                 }
+            } else if (e.type === 'reaction' && e.payload?.emoji) {
+                this.spawnFloatingReaction(String(e.payload.emoji).slice(0, 16), e.sender?.name || 'Participant');
             } else if (e.type === 'screen-share-start') {
                 this.remotePresenterId = senderId;
                 this.setStage('screen-share');

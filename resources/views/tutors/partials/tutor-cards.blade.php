@@ -15,7 +15,7 @@
         $ratingScore = '5.0';
         $reviewsCount = 12 + ($tutor->id * 3) % 40;
     @endphp
-    <a href="{{ route('tutors.show', $tutor->id) }}"
+    <a href="{{ route('tutors.show', $tutor->obfuscated_tutor_id) }}"
        class="tutor-card {{ $youtubeId ? 'tutor-card--has-video' : '' }}"
        @if($youtubeId) data-youtube-id="{{ $youtubeId }}" @endif>
         <!-- 1. Intro Video Thumbnail & Lazy Hover/Focus Preview (16:9 Aspect Ratio) -->

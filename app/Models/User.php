@@ -433,18 +433,31 @@ class User extends Authenticatable implements MustVerifyEmail
             ? $this->tutorSubjects
             : $this->tutorSubjects()->with('subject')->get();
 
-        if ($subjects->isEmpty()) {
+        $approvedSubjects = $subjects->filter(function ($ts) {
+            return $ts->subject && $ts->subject->status === Subject::STATUS_APPROVED;
+        });
+
+        if ($approvedSubjects->isEmpty()) {
             return null;
         }
 
         if ($preferredSubjectId) {
-            $matched = $subjects->firstWhere('subject_id', $preferredSubjectId);
+            $matched = $approvedSubjects->firstWhere('subject_id', $preferredSubjectId);
             if ($matched) {
                 return $matched;
             }
         }
 
-        return $subjects->firstWhere('is_primary', true) ?? $subjects->first();
+        return $approvedSubjects->firstWhere('is_primary', true) ?? $approvedSubjects->first();
+    }
+
+    /**
+     * Build the SEO-friendly encrypted route identifier for public tutor profile URLs.
+     */
+    public function getObfuscatedTutorIdAttribute(): string
+    {
+        $slug = \App\Services\UrlObfuscator::generateSlug($this->name ?? 'tutor') ?: 'tutor';
+        return \App\Services\UrlObfuscator::createSeoUrl($this->id, $slug);
     }
 
     /**

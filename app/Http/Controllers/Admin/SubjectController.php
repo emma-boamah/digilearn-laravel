@@ -11,11 +11,34 @@ class SubjectController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $subjects = Subject::withCount(['videos', 'primaryVideos', 'quizzes'])->orderBy('name')->paginate(10);
+        $statusFilter = $request->query('status');
+        $search = trim((string) $request->query('q', ''));
 
-        return view('admin.subjects.index', compact('subjects'));
+        $query = Subject::with('creator')
+            ->withCount(['videos', 'primaryVideos', 'quizzes', 'tutorSubjects'])
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")
+            ->orderBy('name');
+
+        if (in_array($statusFilter, [Subject::STATUS_APPROVED, Subject::STATUS_PENDING, Subject::STATUS_REJECTED], true)) {
+            $query->where('status', $statusFilter);
+        }
+
+        if ($search !== '') {
+            $query->where('name', 'like', "%{$search}%");
+        }
+
+        $subjects = $query->paginate(15)->appends($request->query());
+
+        $statusCounts = [
+            'all' => Subject::count(),
+            'pending' => Subject::where('status', Subject::STATUS_PENDING)->count(),
+            'approved' => Subject::where('status', Subject::STATUS_APPROVED)->count(),
+            'rejected' => Subject::where('status', Subject::STATUS_REJECTED)->count(),
+        ];
+
+        return view('admin.subjects.index', compact('subjects', 'statusCounts', 'statusFilter', 'search'));
     }
 
     /**
@@ -31,12 +54,17 @@ class SubjectController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255|unique:subjects,name',
             'description' => 'nullable|string|max:1000',
+            'status' => 'nullable|in:approved,pending,rejected',
         ]);
 
-        Subject::create($request->only(['name', 'description']));
+        Subject::create([
+            'name' => preg_replace('/\s+/', ' ', trim($validated['name'])),
+            'description' => $validated['description'] ?? null,
+            'status' => $validated['status'] ?? Subject::STATUS_APPROVED,
+        ]);
 
         return redirect()->route('admin.subjects.index')->with('success', 'Subject created successfully!');
     }
@@ -54,6 +82,8 @@ class SubjectController extends Controller
      */
     public function edit(Subject $subject)
     {
+        $subject->loadCount(['videos', 'primaryVideos', 'quizzes', 'tutorSubjects']);
+
         return view('admin.subjects.edit', compact('subject'));
     }
 
@@ -62,12 +92,17 @@ class SubjectController extends Controller
      */
     public function update(Request $request, Subject $subject)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255|unique:subjects,name,' . $subject->id,
             'description' => 'nullable|string|max:1000',
+            'status' => 'required|in:approved,pending,rejected',
         ]);
 
-        $subject->update($request->only(['name', 'description']));
+        $subject->update([
+            'name' => preg_replace('/\s+/', ' ', trim($validated['name'])),
+            'description' => $validated['description'] ?? null,
+            'status' => $validated['status'],
+        ]);
 
         return redirect()->route('admin.subjects.index')->with('success', 'Subject updated successfully!');
     }

@@ -118,7 +118,7 @@
                         <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
                             <i class="fa-solid fa-calendar-day" style="color: var(--secondary-blue);"></i> Upcoming Tuition Sessions
                         </h3>
-                        <a href="{{ route('tutors.show', auth()->user()->id) }}" target="_blank" style="font-size: 0.85rem; font-weight: 600; color: var(--secondary-blue); text-decoration: none;">View Public Profile</a>
+                        <a href="{{ route('tutors.show', auth()->user()->obfuscated_tutor_id) }}" target="_blank" style="font-size: 0.85rem; font-weight: 600; color: var(--secondary-blue); text-decoration: none;">View Public Profile</a>
                     </div>
                     <div style="padding: 1.25rem;">
                         @if(isset($upcomingSessions) && count($upcomingSessions) > 0)
@@ -171,7 +171,7 @@
                             <a href="{{ route('tutors.profile.settings') }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: 8px; border: 1px solid var(--border-color); text-decoration: none; color: var(--text-main); font-weight: 600; font-size: 0.9rem; transition: background 0.2s;">
                                 <i class="fa-solid fa-gear" style="color: var(--gray-600);"></i> Update Rates & Subject Bio
                             </a>
-                            <a href="{{ route('tutors.show', auth()->user()->id) }}" target="_blank" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: 8px; border: 1px solid var(--border-color); text-decoration: none; color: var(--text-main); font-weight: 600; font-size: 0.9rem; transition: background 0.2s;">
+                            <a href="{{ route('tutors.show', auth()->user()->obfuscated_tutor_id) }}" target="_blank" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: 8px; border: 1px solid var(--border-color); text-decoration: none; color: var(--text-main); font-weight: 600; font-size: 0.9rem; transition: background 0.2s;">
                                 <i class="fa-solid fa-arrow-up-right-from-square" style="color: var(--primary-red);"></i> Preview Public Profile
                             </a>
                         </div>

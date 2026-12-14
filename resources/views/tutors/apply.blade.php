@@ -467,10 +467,46 @@
                         @empty
                             <div class="p-6 text-center text-gray-500">
                                 <i class="fas fa-book-open text-2xl text-gray-400 mb-2"></i>
-                                <p class="text-sm font-semibold">No subjects available yet.</p>
-                                <p class="text-xs text-gray-400 mt-1">Please contact an administrator to seed standard tutoring subjects.</p>
+                                <p class="text-sm font-semibold">No standard subjects listed yet.</p>
+                                <p class="text-xs text-gray-400 mt-1">You can add any subject you teach right below.</p>
                             </div>
                         @endforelse
+                    </div>
+
+                    <!-- Custom Subject Request Input -->
+                    <div class="mt-5 bg-blue-50/40 border border-blue-200 rounded-xl p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h3 class="text-sm font-bold text-gray-900">Subject not in the list above?</h3>
+                                <p class="text-xs text-gray-500">Add it below with your hourly rate. New subjects are reviewed along with your application.</p>
+                            </div>
+                            <button type="button" id="btn-add-custom-subject" class="inline-flex items-center gap-1.5 bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer">
+                                <i class="fa-solid fa-plus"></i> Add Custom Subject
+                            </button>
+                        </div>
+
+                        <div id="custom-subjects-container" class="space-y-2.5">
+                            @php
+                                $oldCustomSubjects = old('custom_subjects', []);
+                            @endphp
+                            @if(is_array($oldCustomSubjects))
+                                @foreach($oldCustomSubjects as $cIndex => $oldCustom)
+                                    @if(!empty($oldCustom['name']))
+                                        <div class="custom-subject-row flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white p-2.5 rounded-lg border border-gray-200">
+                                            <input type="text" name="custom_subjects[{{ $cIndex }}][name]" value="{{ $oldCustom['name'] }}" maxlength="100" placeholder="e.g. Robotics, Piano, French Literature" class="custom-subject-name-input flex-1 min-w-[180px] rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-xs text-gray-500 font-semibold">GHS</span>
+                                                <input type="number" name="custom_subjects[{{ $cIndex }}][rate]" value="{{ $oldCustom['rate'] ?? '50.00' }}" step="0.01" min="0" class="w-24 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="50.00">
+                                                <span class="text-xs text-gray-500 font-semibold">/hr</span>
+                                            </div>
+                                            <button type="button" class="remove-custom-subject-btn text-red-500 hover:text-red-700 px-2 py-1 text-xs font-bold" title="Remove">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </div>
+                                    @endif
+                                @endforeach
+                            @endif
+                        </div>
                     </div>
                 </div>
 
@@ -625,10 +661,12 @@
                     }
                 });
                 
-                // For step 4, require at least one subject
+                // For step 4, require at least one selected catalog subject OR one custom subject name
                 if (stepNum === 4) {
                     const checkedSubjects = document.querySelectorAll('.subject-checkbox:checked');
-                    if (checkedSubjects.length === 0) {
+                    const customNames = Array.from(document.querySelectorAll('.custom-subject-name-input'))
+                        .filter(el => el.value.trim().length > 0);
+                    if (checkedSubjects.length === 0 && customNames.length === 0) {
                         isValid = false;
                     }
                 }
@@ -715,6 +753,44 @@
                 });
             }
             
+            // Custom subjects dynamic builder
+            const customContainer = document.getElementById('custom-subjects-container');
+            const addCustomBtn = document.getElementById('btn-add-custom-subject');
+            let customRowIndex = customContainer ? customContainer.querySelectorAll('.custom-subject-row').length : 0;
+
+            function bindRemoveCustomRow(btn) {
+                btn.addEventListener('click', () => {
+                    const row = btn.closest('.custom-subject-row');
+                    if (row) row.remove();
+                });
+            }
+
+            if (customContainer) {
+                customContainer.querySelectorAll('.remove-custom-subject-btn').forEach(bindRemoveCustomRow);
+            }
+
+            if (addCustomBtn && customContainer) {
+                addCustomBtn.addEventListener('click', () => {
+                    const idx = customRowIndex++;
+                    const row = document.createElement('div');
+                    row.className = 'custom-subject-row flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white p-2.5 rounded-lg border border-gray-200';
+                    row.innerHTML = `
+                        <input type="text" name="custom_subjects[${idx}][name]" maxlength="100" placeholder="e.g. Robotics, Piano, French Literature" class="custom-subject-name-input flex-1 min-w-[180px] rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs text-gray-500 font-semibold">GHS</span>
+                            <input type="number" name="custom_subjects[${idx}][rate]" value="50.00" step="0.01" min="0" class="w-24 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="50.00">
+                            <span class="text-xs text-gray-500 font-semibold">/hr</span>
+                        </div>
+                        <button type="button" class="remove-custom-subject-btn text-red-500 hover:text-red-700 px-2 py-1 text-xs font-bold" title="Remove">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    `;
+                    customContainer.appendChild(row);
+                    bindRemoveCustomRow(row.querySelector('.remove-custom-subject-btn'));
+                    row.querySelector('.custom-subject-name-input').focus();
+                });
+            }
+
             // Initialize UI
             updateUI();
         });

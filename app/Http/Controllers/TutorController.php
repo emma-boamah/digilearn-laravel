@@ -13,7 +13,9 @@ use App\Models\TutorAvailability;
 use App\Models\VirtualClass;
 use App\Services\ClassroomService;
 use App\Services\ImageOptimizerService;
+use App\Services\TutorAccountService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
 class TutorController extends Controller
@@ -69,14 +71,14 @@ class TutorController extends Controller
             ]);
         }
 
-        // Only fetch subjects that have at least one approved tutor
-        $subjects = Subject::whereHas('tutorSubjects', function ($q) {
+        // Only fetch approved subjects that have at least one approved tutor
+        $subjects = Subject::approved()->whereHas('tutorSubjects', function ($q) {
             $q->whereHas('user', function ($uq) {
                 $uq->whereHas('tutorProfile', function ($tq) {
                     $tq->where('is_approved', true);
                 });
             });
-        })->get();
+        })->orderBy('name')->get();
 
         return view('tutors.index', compact('tutors', 'subjects', 'selectedSubjectId'));
     }
@@ -84,9 +86,18 @@ class TutorController extends Controller
     /**
      * Display the specified tutor profile.
      */
-    public function show($tutorId)
+    public function show(Request $request, $tutorId)
     {
-        $tutor = User::with(['tutorProfile', 'tutorSubjects.subject'])->findOrFail($tutorId);
+        $rawParam = (string) ($request->route()?->originalParameter('tutorId') ?? $tutorId);
+        if (ctype_digit($rawParam) || !ctype_digit((string) $tutorId)) {
+            abort(404);
+        }
+
+        $tutor = User::with([
+            'tutorProfile',
+            'tutorSubjects' => fn ($q) => $q->whereHas('subject', fn ($sq) => $sq->where('status', Subject::STATUS_APPROVED)),
+            'tutorSubjects.subject',
+        ])->findOrFail((int) $tutorId);
         
         if (!$tutor->tutorProfile || !$tutor->tutorProfile->is_approved) {
             abort(404, 'Tutor not found or not approved yet.');
@@ -131,7 +142,7 @@ class TutorController extends Controller
                 ->with('info', 'You have already applied to be a tutor.');
         }
 
-        $subjects = Subject::all();
+        $subjects = Subject::approved()->orderBy('name')->get();
         return view('tutors.apply', compact('subjects'));
     }
 
@@ -261,11 +272,25 @@ class TutorController extends Controller
             'payout_bank_account_name' => 'required_if:payout_method,bank|nullable|string|max:255',
             'payout_bank_account_number' => 'required_if:payout_method,bank|nullable|string|max:50',
             'payout_bank_branch' => 'required_if:payout_method,bank|nullable|string|max:255',
-            'subjects' => 'required|array',
+            'subjects' => 'nullable|array',
             'subjects.*' => 'exists:subjects,id',
-            'rates' => 'required|array',
-            'rates.*' => 'numeric|min:0',
+            'rates' => 'nullable|array',
+            'rates.*' => 'nullable|numeric|min:0',
+            'custom_subjects' => 'nullable|array',
+            'custom_subjects.*.name' => 'nullable|string|max:100',
+            'custom_subjects.*.rate' => 'nullable|numeric|min:0',
         ]);
+
+        $selectedExistingIds = array_values(array_filter(array_map('intval', $request->input('subjects', []))));
+        $customRows = collect($request->input('custom_subjects', []))
+            ->filter(fn ($row) => is_array($row) && trim((string) ($row['name'] ?? '')) !== '')
+            ->values();
+
+        if (empty($selectedExistingIds) && $customRows->isEmpty()) {
+            return back()
+                ->withErrors(['subjects' => 'Please select or enter at least one subject you want to teach.'])
+                ->withInput();
+        }
 
         if ($user->tutorProfile) {
             return back()->with('error', 'You already have a tutor profile.');
@@ -315,16 +340,14 @@ class TutorController extends Controller
             'is_verified' => false,
         ]);
 
-        foreach (array_values($request->subjects) as $index => $subjectId) {
-            if (isset($request->rates[$subjectId])) {
-                TutorSubject::create([
-                    'user_id' => $user->id,
-                    'subject_id' => $subjectId,
-                    'hourly_rate' => $request->rates[$subjectId],
-                    'is_primary' => $index === 0,
-                ]);
-            }
-        }
+        $this->syncTutorSubjectsFromInputs(
+            $user,
+            $selectedExistingIds,
+            $request->input('rates', []),
+            [],
+            $customRows->all(),
+            (string) ($selectedExistingIds[0] ?? 'custom:0')
+        );
 
         // Assign 'tutor' role if it exists using Spatie Permissions
         try {
@@ -356,7 +379,7 @@ class TutorController extends Controller
     /**
      * Profile settings page for tutors.
      */
-    public function profileSettings(Request $request)
+    public function profileSettings(Request $request, TutorAccountService $tutorAccountService)
     {
         $user = Auth::user();
         $tutorProfile = $user->tutorProfile;
@@ -365,12 +388,13 @@ class TutorController extends Controller
             return redirect()->route('tutors.apply');
         }
 
-        $allSubjects = Subject::all();
+        $allSubjects = Subject::availableForTutor($user->id)->orderBy('name')->get();
         $existingTutorSubjects = TutorSubject::where('user_id', $user->id)->get()->keyBy('subject_id');
         $tutorSubjects = $existingTutorSubjects->map(fn ($item) => $item->hourly_rate)->toArray();
         $tutorSubjectLevels = $existingTutorSubjects->map(fn ($item) => $item->education_level)->toArray();
         $primarySubjectId = optional($existingTutorSubjects->firstWhere('is_primary', true))->subject_id
             ?? $existingTutorSubjects->keys()->first();
+        $deletionBlockers = $tutorAccountService->getSelfDeletionBlockers($user);
 
         $allowedTabs = ['profile', 'subjects', 'payout'];
         $activeTab = $request->query('tab', session('active_tab', 'profile'));
@@ -378,7 +402,7 @@ class TutorController extends Controller
             $activeTab = 'profile';
         }
 
-        return view('tutors.profile-settings', compact('user', 'tutorProfile', 'allSubjects', 'tutorSubjects', 'tutorSubjectLevels', 'primarySubjectId', 'activeTab'));
+        return view('tutors.profile-settings', compact('user', 'tutorProfile', 'allSubjects', 'tutorSubjects', 'tutorSubjectLevels', 'primarySubjectId', 'activeTab', 'deletionBlockers'));
     }
 
     /**
@@ -423,11 +447,15 @@ class TutorController extends Controller
         $subjectRules = [
             'subjects' => 'nullable|array',
             'subjects.*' => 'exists:subjects,id',
-            'primary_subject_id' => 'nullable|integer|exists:subjects,id',
+            'primary_subject_id' => 'nullable',
             'rates' => 'nullable|array',
-            'rates.*' => 'numeric|min:0',
+            'rates.*' => 'nullable|numeric|min:0',
             'levels' => 'nullable|array',
             'levels.*' => 'nullable|string|max:50',
+            'custom_subjects' => 'nullable|array',
+            'custom_subjects.*.name' => 'nullable|string|max:100',
+            'custom_subjects.*.rate' => 'nullable|numeric|min:0',
+            'custom_subjects.*.level' => 'nullable|string|max:50',
         ];
 
         $rules = match ($section) {
@@ -481,26 +509,15 @@ class TutorController extends Controller
             $tutorProfile->update($updateData);
         }
 
-        if ($section === 'subjects' || ($section === null && $request->has('subjects'))) {
-            $selectedIds = array_values(array_map('intval', $request->input('subjects', [])));
-            $requestedPrimaryId = (int) $request->input('primary_subject_id');
-            if (!in_array($requestedPrimaryId, $selectedIds, true)) {
-                $requestedPrimaryId = $selectedIds[0] ?? 0;
-            }
-
-            TutorSubject::where('user_id', $user->id)->delete();
-            foreach ($request->input('subjects', []) as $subjectId) {
-                $rate = $request->input("rates.{$subjectId}");
-                if ($rate !== null && $rate !== '') {
-                    TutorSubject::create([
-                        'user_id' => $user->id,
-                        'subject_id' => $subjectId,
-                        'hourly_rate' => $rate,
-                        'education_level' => $request->input("levels.{$subjectId}") ?: null,
-                        'is_primary' => ((int) $subjectId === $requestedPrimaryId),
-                    ]);
-                }
-            }
+        if ($section === 'subjects' || ($section === null && ($request->has('subjects') || $request->has('custom_subjects')))) {
+            $this->syncTutorSubjectsFromInputs(
+                $user,
+                $request->input('subjects', []),
+                $request->input('rates', []),
+                $request->input('levels', []),
+                $request->input('custom_subjects', []),
+                (string) $request->input('primary_subject_id', '')
+            );
         }
 
         $targetTab = $section ?? 'profile';
@@ -515,6 +532,178 @@ class TutorController extends Controller
             ->with('success', $message)
             ->with('active_tab', $targetTab)
             ->with('saved_section', $section ?? 'profile');
+    }
+
+    /**
+     * Allow a tutor to delete only their tutor profile while retaining their platform user account.
+     */
+    public function destroyTutorProfile(Request $request, TutorAccountService $tutorAccountService)
+    {
+        $user = Auth::user();
+        $tutorProfile = $user->tutorProfile;
+
+        if (!$tutorProfile) {
+            return redirect()->route('dashboard.main')
+                ->with('info', 'No active tutor profile was found for your account.');
+        }
+
+        if (!$this->verifyDeletionConfirmation($request, $user)) {
+            return back()->with('error', $this->deletionConfirmationErrorMessage($user));
+        }
+
+        if ($blockerMessage = $this->formatSelfDeletionBlockerMessage($tutorAccountService->getSelfDeletionBlockers($user))) {
+            return back()->with('error', $blockerMessage);
+        }
+
+        $tutorAccountService->deleteTutorProfile($tutorProfile, false, $user->id);
+
+        return redirect()->route('dashboard.main')
+            ->with('success', 'Your tutor profile has been deleted. Your DigiLearn account remains active.');
+    }
+
+    /**
+     * Allow a tutor to delete their entire DigiLearn account and associated tutor profile.
+     */
+    public function destroyAccount(Request $request, TutorAccountService $tutorAccountService)
+    {
+        $user = Auth::user();
+
+        if (!$this->verifyDeletionConfirmation($request, $user)) {
+            return back()->with('error', $this->deletionConfirmationErrorMessage($user));
+        }
+
+        if ($blockerMessage = $this->formatSelfDeletionBlockerMessage($tutorAccountService->getSelfDeletionBlockers($user))) {
+            return back()->with('error', $blockerMessage);
+        }
+
+        $tutorAccountService->deleteFullUserAccount($user, false, $user->id);
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('home')
+            ->with('success', 'Your DigiLearn account and tutor profile have been permanently deleted.');
+    }
+
+    /**
+     * Validate password or Google OAuth DELETE confirmation before destructive tutor actions.
+     */
+    private function verifyDeletionConfirmation(Request $request, User $user): bool
+    {
+        if (!empty($user->google_id)) {
+            return strtoupper(trim((string) $request->input('confirm_text'))) === 'DELETE'
+                || ($request->filled('password') && Hash::check((string) $request->input('password'), (string) $user->password));
+        }
+
+        return $request->filled('password')
+            && Hash::check((string) $request->input('password'), (string) $user->password);
+    }
+
+    private function deletionConfirmationErrorMessage(User $user): string
+    {
+        return !empty($user->google_id)
+            ? 'Please type DELETE to confirm this action.'
+            : 'Incorrect password. Deletion was cancelled.';
+    }
+
+    private function formatSelfDeletionBlockerMessage(array $blockers): ?string
+    {
+        $activeBookings = (int) ($blockers['active_bookings'] ?? 0);
+        $pendingPayouts = (int) ($blockers['pending_payouts'] ?? 0);
+
+        if ($activeBookings > 0 && $pendingPayouts > 0) {
+            return "You cannot delete while you have {$activeBookings} active booking(s) and {$pendingPayouts} pending payout(s). Complete or cancel bookings and wait for payouts first.";
+        }
+        if ($activeBookings > 0) {
+            return "You cannot delete while you have {$activeBookings} pending or confirmed booking(s). Complete or cancel all active bookings first.";
+        }
+        if ($pendingPayouts > 0) {
+            return "You cannot delete while you have {$pendingPayouts} pending or processing payout request(s).";
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolve and persist selected catalog and custom tutor subjects with consistent primary handling.
+     */
+    protected function syncTutorSubjectsFromInputs(
+        User $user,
+        array $subjectIds,
+        array $rates,
+        array $levels = [],
+        array $customSubjects = [],
+        string $primaryKey = ''
+    ): void {
+        $entries = [];
+
+        foreach ($subjectIds as $rawId) {
+            $subjectId = (int) $rawId;
+            if ($subjectId <= 0) {
+                continue;
+            }
+            $rate = $rates[$subjectId] ?? $rates[(string) $subjectId] ?? null;
+            if ($rate === null || $rate === '') {
+                continue;
+            }
+            $entries[$subjectId] = [
+                'rate' => $rate,
+                'level' => $levels[$subjectId] ?? $levels[(string) $subjectId] ?? null,
+                'match_key' => (string) $subjectId,
+            ];
+        }
+
+        foreach ($customSubjects as $index => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $rawName = trim((string) ($row['name'] ?? ''));
+            if ($rawName === '') {
+                continue;
+            }
+
+            $subject = Subject::resolveOrCreateCustom($rawName, $user->id);
+            if (!$subject || $subject->status === Subject::STATUS_REJECTED) {
+                continue;
+            }
+
+            $rateValue = $row['rate'] ?? null;
+            $resolvedRate = ($rateValue !== null && $rateValue !== '' && is_numeric($rateValue))
+                ? $rateValue
+                : 50.00;
+
+            $entries[$subject->id] = [
+                'rate' => $resolvedRate,
+                'level' => !empty($row['level']) ? $row['level'] : null,
+                'match_key' => "custom:{$index}",
+            ];
+        }
+
+        $primarySubjectId = 0;
+        if ($primaryKey !== '') {
+            foreach ($entries as $sid => $entry) {
+                if ((string) $sid === $primaryKey || $entry['match_key'] === $primaryKey) {
+                    $primarySubjectId = (int) $sid;
+                    break;
+                }
+            }
+        }
+        if ($primarySubjectId === 0 && !empty($entries)) {
+            $primarySubjectId = (int) array_key_first($entries);
+        }
+
+        TutorSubject::where('user_id', $user->id)->delete();
+
+        foreach ($entries as $subjectId => $entry) {
+            TutorSubject::create([
+                'user_id' => $user->id,
+                'subject_id' => $subjectId,
+                'hourly_rate' => $entry['rate'],
+                'education_level' => $entry['level'] ?: null,
+                'is_primary' => ((int) $subjectId === $primarySubjectId),
+            ]);
+        }
     }
 
     /**

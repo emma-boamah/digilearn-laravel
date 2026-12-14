@@ -1326,7 +1326,7 @@
         });
 
         // Inline Datepicker & Availability Schedule Engine (italki style)
-        const tutorId = "{{ $tutor->id }}";
+        const tutorId = "{{ $tutor->obfuscated_tutor_id }}";
         const availableDaysOfWeek = {!! json_encode($availableDays ?? [0, 1, 2, 3, 4, 5, 6]) !!};
         const blockedDatesList = {!! json_encode($blockedDates ?? []) !!};
 
