@@ -69,7 +69,7 @@ class VirtualClassroomController extends Controller
     public function signal(Request $request, string $roomId)
     {
         $validated = $request->validate([
-            'type' => 'required|string|in:offer,answer,ice-candidate,mute-request,mute-all,kick-user,hand-raise,screen-share-start,screen-share-stop,camera-toggle,mic-toggle,material-uploaded,room-lock,session-ended',
+            'type' => 'required|string|in:offer,answer,ice-candidate,mute-request,mute-all,kick-user,hand-raise,reaction,screen-share-start,screen-share-stop,camera-toggle,mic-toggle,material-uploaded,room-lock,session-ended',
             'payload' => 'nullable|array',
             'targetUserId' => 'nullable|integer',
         ]);

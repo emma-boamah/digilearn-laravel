@@ -45,7 +45,7 @@ class CurriculumController extends Controller
         }
 
         $curricula = $query->latest()->paginate(15);
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::approved()->orderBy('name')->get();
         $levels = Level::orderBy('rank')->get();
         $levelGroups = LevelGroup::orderBy('display_order')->get();
 
@@ -129,7 +129,7 @@ class CurriculumController extends Controller
             'strands.subStrands.indicators.textbookSections',
         ]);
 
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::approved()->orderBy('name')->get();
         $levels = Level::orderBy('rank')->get();
 
         return view('admin.curriculum.show', compact('curriculum', 'subjects', 'levels'));

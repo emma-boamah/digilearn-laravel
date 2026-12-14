@@ -26,6 +26,7 @@ use App\Models\LevelGroup;
 use App\Models\ContentCategory;
 use App\Models\LevelProgression;
 use App\Models\VirtualClass; // Import VirtualClass model
+use App\Services\TutorAccountService;
 use App\Notifications\ClassStartedNotification; // Import notification
 use Illuminate\Support\Facades\Notification; // Import Notification facade
 use Illuminate\Support\Facades\Hash;
@@ -4105,7 +4106,7 @@ class AdminController extends Controller
         // Get level groups for filters
         $levelGroups = LevelGroup::with('levels')->orderBy('display_order')->get();
         // Get subjects for the upload modal
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::approved()->orderBy('name')->get();
         // Get categories for filters
         $categories = ContentCategory::orderBy('name')->get();
 
@@ -4143,7 +4144,7 @@ class AdminController extends Controller
 
         // Get filter options
         $levelGroups = LevelGroup::with('levels')->orderBy('display_order')->get();
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::approved()->orderBy('name')->get();
         $categories = ContentCategory::orderBy('name')->get();
 
         return view('admin.ai_contents.index', compact('contents', 'stats', 'query', 'type', 'sort', 'subjects', 'levelGroups', 'context', 'categories'));
@@ -5057,7 +5058,7 @@ class AdminController extends Controller
             return redirect()->route('admin.contents.index')->withErrors(['content' => 'Content not found.']);
         }
 
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::approved()->orderBy('name')->get();
         $levelGroups = LevelGroup::with('levels')->orderBy('display_order')->get();
         $categories = ContentCategory::orderBy('name')->get();
 
@@ -6896,6 +6897,14 @@ class AdminController extends Controller
             'is_verified' => true,
         ]);
 
+        // Auto-approve any pending custom subjects requested by this tutor
+        $tutorSubjectIds = \App\Models\TutorSubject::where('user_id', $tutorProfile->user_id)->pluck('subject_id');
+        if ($tutorSubjectIds->isNotEmpty()) {
+            \App\Models\Subject::whereIn('id', $tutorSubjectIds)
+                ->where('status', \App\Models\Subject::STATUS_PENDING)
+                ->update(['status' => \App\Models\Subject::STATUS_APPROVED]);
+        }
+
         return redirect()->route('admin.tutors.index')
             ->with('success', "Tutor application for {$tutorProfile->user->name} has been approved successfully.");
     }
@@ -6912,6 +6921,57 @@ class AdminController extends Controller
 
         return redirect()->route('admin.tutors.index')
             ->with('info', "Tutor application for {$tutorProfile->user->name} has been set to unapproved.");
+    }
+
+    /**
+     * Delete a tutor's tutor profile while keeping their underlying DigiLearn user account.
+     */
+    public function destroyTutorProfile(Request $request, $id, TutorAccountService $tutorAccountService)
+    {
+        $tutorProfile = TutorProfile::with('user')->findOrFail($id);
+        $actor = Auth::user();
+
+        if ((int) $tutorProfile->user_id === (int) $actor->id) {
+            return back()->with('error', 'You cannot delete your own tutor profile from the admin panel.');
+        }
+
+        $tutorName = $tutorProfile->user->name ?? 'Tutor';
+        $tutorAccountService->deleteTutorProfile($tutorProfile, true, $actor->id);
+
+        return redirect()->route('admin.tutors.index')
+            ->with('success', "Tutor profile for {$tutorName} has been deleted and any active escrow bookings were refunded.");
+    }
+
+    /**
+     * Soft-delete a tutor's entire DigiLearn user account and remove their tutor profile (super-admin only).
+     */
+    public function destroyTutorAccount(Request $request, $id, TutorAccountService $tutorAccountService)
+    {
+        $actor = Auth::user();
+
+        if (!($actor->is_superuser || $actor->hasRole('super-admin'))) {
+            abort(403, 'Only super administrators can permanently delete user accounts.');
+        }
+
+        $tutorProfile = TutorProfile::with('user')->findOrFail($id);
+        $targetUser = $tutorProfile->user;
+
+        if (!$targetUser) {
+            $tutorAccountService->deleteTutorProfile($tutorProfile, true, $actor->id);
+
+            return redirect()->route('admin.tutors.index')
+                ->with('success', 'Orphaned tutor profile has been removed.');
+        }
+
+        if ((int) $targetUser->id === (int) $actor->id) {
+            return back()->with('error', 'You cannot delete your own administrator account.');
+        }
+
+        $tutorName = $targetUser->name;
+        $tutorAccountService->deleteFullUserAccount($targetUser, true, $actor->id);
+
+        return redirect()->route('admin.tutors.index')
+            ->with('success', "Account and tutor profile for {$tutorName} have been deleted and any active escrow bookings were refunded.");
     }
 
     /**

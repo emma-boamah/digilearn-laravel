@@ -40,7 +40,7 @@ class TextbookController extends Controller
         }
 
         $textbooks = $query->latest()->paginate(15);
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::approved()->orderBy('name')->get();
         $levels = Level::orderBy('rank')->get();
         $curricula = Curriculum::where('is_approved', true)->orderBy('title')->get();
 

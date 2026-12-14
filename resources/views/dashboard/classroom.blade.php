@@ -464,6 +464,18 @@
             padding: 0.65rem 0.85rem;
             font-size: 0.84rem;
             line-height: 1.4;
+            animation: chatBubblePop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes chatBubblePop {
+            from { opacity: 0; transform: translateY(6px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .chat-msg-emoji-only {
+            font-size: 1.85rem;
+            line-height: 1.25;
+            letter-spacing: 0.04em;
         }
 
         .chat-bubble-header {
@@ -494,16 +506,22 @@
             margin: 0.2rem 0;
         }
 
-        .chat-input-row {
+        .chat-composer-wrap {
+            position: relative;
             margin-top: 0.75rem;
             padding-top: 0.75rem;
             border-top: 1px solid var(--bg-dark-border);
+        }
+
+        .chat-input-row {
             display: flex;
-            gap: 0.5rem;
+            align-items: center;
+            gap: 0.45rem;
         }
 
         .chat-text-input {
             flex: 1;
+            min-width: 0;
             background: var(--bg-dark-elevated);
             border: 1px solid var(--bg-dark-border);
             border-radius: 8px;
@@ -517,6 +535,29 @@
             border-color: var(--primary-blue);
         }
 
+        .btn-chat-emoji {
+            background: var(--bg-dark-elevated);
+            color: var(--text-light-muted);
+            border: 1px solid var(--bg-dark-border);
+            border-radius: 8px;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-chat-emoji:hover,
+        .btn-chat-emoji.active {
+            color: #fbbf24;
+            border-color: rgba(251, 191, 36, 0.5);
+            background: rgba(251, 191, 36, 0.1);
+        }
+
         .btn-chat-send {
             background: var(--primary-blue);
             color: #ffffff;
@@ -524,10 +565,209 @@
             border-radius: 8px;
             width: 36px;
             height: 36px;
+            flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
+        }
+
+        .emoji-picker-popover {
+            position: absolute;
+            bottom: calc(100% + 0.5rem);
+            right: 0;
+            left: 0;
+            background: var(--bg-dark-elevated);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 0.65rem;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+            z-index: 60;
+        }
+
+        .emoji-picker-tabs {
+            display: flex;
+            gap: 0.35rem;
+            margin-bottom: 0.5rem;
+            padding-bottom: 0.45rem;
+            border-bottom: 1px solid var(--bg-dark-border);
+        }
+
+        .emoji-picker-tab {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-light-muted);
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.3rem 0.4rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .emoji-picker-tab.active {
+            background: rgba(38, 119, 184, 0.25);
+            color: #93c5fd;
+        }
+
+        .emoji-picker-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 0.25rem;
+        }
+
+        .emoji-picker-cell {
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            height: 36px;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+
+        .emoji-picker-cell:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: scale(1.16);
+        }
+
+        /* Floating Live Classroom Reactions Overlay */
+        .floating-reactions-layer {
+            position: absolute;
+            left: 1.25rem;
+            bottom: 1rem;
+            width: 240px;
+            height: 240px;
+            pointer-events: none;
+            overflow: visible;
+            z-index: 45;
+        }
+
+        .floating-reaction-bubble {
+            position: absolute;
+            bottom: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            padding: 0.3rem 0.65rem 0.3rem 0.45rem;
+            border-radius: 9999px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+            animation: floatReactionUp 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            white-space: nowrap;
+        }
+
+        .floating-reaction-emoji {
+            font-size: 1.3rem;
+            line-height: 1;
+        }
+
+        .floating-reaction-sender {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #e2e8f0;
+            max-width: 110px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        @keyframes floatReactionUp {
+            0% {
+                opacity: 0;
+                transform: translateY(10px) scale(0.7);
+            }
+            15% {
+                opacity: 1;
+                transform: translateY(-20px) scale(1.08);
+            }
+            75% {
+                opacity: 1;
+                transform: translateY(-130px) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-185px) scale(0.92);
+            }
+        }
+
+        .dock-reaction-wrap {
+            position: relative;
+            display: inline-flex;
+        }
+
+        .reaction-tray-popover {
+            position: absolute;
+            bottom: calc(100% + 0.65rem);
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-dark-elevated);
+            border: 1px solid #334155;
+            border-radius: 9999px;
+            padding: 0.35rem 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+            z-index: 65;
+        }
+
+        .reaction-tray-btn {
+            background: transparent;
+            border: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            font-size: 1.28rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.14s ease, background-color 0.14s ease;
+        }
+
+        .reaction-tray-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.22) translateY(-2px);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .chat-bubble {
+                animation: none;
+            }
+            .floating-reaction-bubble {
+                animation: none;
+                bottom: 0.5rem;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .classroom-control-dock {
+                justify-content: flex-start;
+                overflow-x: auto;
+                gap: 0.5rem;
+                padding: 0 0.75rem;
+                scrollbar-width: none;
+            }
+            .classroom-control-dock::-webkit-scrollbar {
+                display: none;
+            }
+            .dock-btn {
+                min-width: 60px;
+                padding: 0.4rem 0.65rem;
+                flex-shrink: 0;
+            }
+            .reaction-tray-popover {
+                position: fixed;
+                bottom: 78px;
+                left: 50%;
+            }
         }
 
         /* Participants Panel */
@@ -929,6 +1169,16 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- Live Floating Reactions Overlay -->
+                <div class="floating-reactions-layer" aria-live="polite">
+                    <template x-for="rx in floatingReactions" :key="rx.id">
+                        <div class="floating-reaction-bubble" :style="'left: ' + rx.offsetPct + '%;'">
+                            <span class="floating-reaction-emoji" x-text="rx.emoji"></span>
+                            <span class="floating-reaction-sender" x-text="rx.senderName"></span>
+                        </div>
+                    </template>
+                </div>
             </main>
 
             <!-- Right Drawer / Sidebar -->
@@ -970,17 +1220,34 @@
                                                 <span class="chat-sender-name" x-text="msg.user_name"></span>
                                                 <span class="chat-time" x-text="msg.created_at"></span>
                                             </div>
-                                            <div style="color: var(--text-light-main);" x-text="msg.content"></div>
+                                            <div style="color: var(--text-light-main);" :class="{ 'chat-msg-emoji-only': isEmojiOnlyMessage(msg.content) }" x-text="msg.content"></div>
                                         </div>
                                     </template>
                                 </div>
                             </template>
                         </div>
-                        <div class="chat-input-row">
-                            <input type="text" class="chat-text-input" placeholder="Type message..." x-model="newMessage" @keydown.enter="sendMessage()">
-                            <button type="button" class="btn-chat-send" @click="sendMessage()">
-                                <i class="fa-solid fa-paper-plane"></i>
-                            </button>
+                        <div class="chat-composer-wrap" @click.outside="showChatEmojiPicker = false">
+                            <div class="emoji-picker-popover" x-show="showChatEmojiPicker" x-transition.opacity.duration.150ms>
+                                <div class="emoji-picker-tabs">
+                                    <button type="button" class="emoji-picker-tab" :class="{ 'active': activeEmojiCategory === 'classroom' }" @click="activeEmojiCategory = 'classroom'">Classroom</button>
+                                    <button type="button" class="emoji-picker-tab" :class="{ 'active': activeEmojiCategory === 'expressions' }" @click="activeEmojiCategory = 'expressions'">Faces</button>
+                                    <button type="button" class="emoji-picker-tab" :class="{ 'active': activeEmojiCategory === 'study' }" @click="activeEmojiCategory = 'study'">Study</button>
+                                </div>
+                                <div class="emoji-picker-grid">
+                                    <template x-for="emoji in (emojiCategories[activeEmojiCategory] || [])" :key="emoji">
+                                        <button type="button" class="emoji-picker-cell" @click="insertEmojiToChat(emoji)" x-text="emoji"></button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="chat-input-row">
+                                <input type="text" class="chat-text-input" x-ref="chatInput" placeholder="Type message..." x-model="newMessage" @keydown.enter="sendMessage()">
+                                <button type="button" class="btn-chat-emoji" :class="{ 'active': showChatEmojiPicker }" @click="toggleChatEmojiPicker()" title="Insert Emoji" aria-label="Insert Emoji">
+                                    <i class="fa-regular fa-face-smile"></i>
+                                </button>
+                                <button type="button" class="btn-chat-send" @click="sendMessage()" title="Send Message" aria-label="Send Message">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -1085,6 +1352,19 @@
                 <i class="fa-solid fa-chalkboard"></i>
                 <span>Whiteboard</span>
             </button>
+
+            <!-- Live Reactions -->
+            <div class="dock-reaction-wrap" @click.outside="showReactionPicker = false">
+                <div class="reaction-tray-popover" x-show="showReactionPicker" x-transition.opacity.duration.150ms>
+                    <template x-for="rxEmoji in quickReactions" :key="rxEmoji">
+                        <button type="button" class="reaction-tray-btn" @click="sendQuickReaction(rxEmoji)" x-text="rxEmoji" :title="'React with ' + rxEmoji"></button>
+                    </template>
+                </div>
+                <button type="button" class="dock-btn" :class="{ 'btn-active-blue': showReactionPicker }" @click="toggleReactionPicker()">
+                    <i class="fa-regular fa-face-smile-beam"></i>
+                    <span>React</span>
+                </button>
+            </div>
 
             <!-- Raise Hand -->
             <button type="button" class="dock-btn" :class="{ 'btn-active-green': isHandRaised }" @click="toggleHandRaise()">

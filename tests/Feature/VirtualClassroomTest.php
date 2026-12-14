@@ -286,4 +286,56 @@ class VirtualClassroomTest extends TestCase
                 'credential' => 'secretpass',
             ]);
     }
+
+    #[Test]
+    public function classroom_supports_chat_emojis_and_live_reaction_signals()
+    {
+        Event::fake([\App\Events\ClassroomSignalEvent::class, \App\Events\ClassroomMessageEvent::class]);
+
+        $room = VirtualClass::create([
+            'tutor_id' => $this->tutor->id,
+            'grade_level' => 'grade-10',
+            'room_id' => 'live-react01',
+            'type' => 'instant',
+            'topic' => 'Algebra Review',
+            'is_active' => true,
+            'status' => 'active',
+        ]);
+
+        // Classroom UI renders chat emoji picker & live reactions overlay/dock controls
+        $this->actingAs($this->tutor)
+            ->get(route('dashboard.classroom.show', ['roomId' => $room->room_id]))
+            ->assertOk()
+            ->assertSee('Insert Emoji')
+            ->assertSee('floating-reactions-layer')
+            ->assertSee('React');
+
+        // Student sends an emoji-containing chat message
+        $this->actingAs($this->student)
+            ->postJson(route('classroom.message', ['roomId' => $room->room_id]), [
+                'message' => 'Great explanation! 🎉👏',
+            ])
+            ->assertOk()
+            ->assertJsonPath('message.content', 'Great explanation! 🎉👏');
+
+        $this->assertDatabaseHas('classroom_messages', [
+            'virtual_class_id' => $room->id,
+            'user_id' => $this->student->id,
+            'content' => 'Great explanation! 🎉👏',
+        ]);
+
+        // Student broadcasts a live classroom reaction signal
+        $this->actingAs($this->student)
+            ->postJson(route('classroom.signal', ['roomId' => $room->room_id]), [
+                'type' => 'reaction',
+                'payload' => ['emoji' => '👏'],
+            ])
+            ->assertOk();
+
+        Event::assertDispatched(\App\Events\ClassroomSignalEvent::class, function ($event) use ($room) {
+            return $event->roomId === $room->room_id
+                && $event->type === 'reaction'
+                && ($event->payload['emoji'] ?? null) === '👏';
+        });
+    }
 }

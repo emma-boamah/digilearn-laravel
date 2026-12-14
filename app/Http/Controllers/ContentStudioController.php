@@ -65,7 +65,7 @@ class ContentStudioController extends Controller
         $school = $this->getSchool();
         
         // For subjects dropdown
-        $subjects = \App\Models\Subject::orderBy('name')->get();
+        $subjects = \App\Models\Subject::approved()->orderBy('name')->get();
 
         return view('schools.studio.create-video', compact('school', 'subjects'));
     }
@@ -108,7 +108,7 @@ class ContentStudioController extends Controller
     public function createQuiz()
     {
         $school = $this->getSchool();
-        $subjects = \App\Models\Subject::orderBy('name')->get();
+        $subjects = \App\Models\Subject::approved()->orderBy('name')->get();
         $levelGroups = \App\Models\LevelGroup::with('levels')->orderBy('display_order')->get();
 
         return view('schools.studio.create-quiz', compact('school', 'subjects', 'levelGroups'));
@@ -121,7 +121,7 @@ class ContentStudioController extends Controller
     {
         $school = $this->getSchool();
         $quiz = Quiz::where('school_id', $school->id)->findOrFail($id);
-        $subjects = \App\Models\Subject::orderBy('name')->get();
+        $subjects = \App\Models\Subject::approved()->orderBy('name')->get();
         $levelGroups = \App\Models\LevelGroup::with('levels')->orderBy('display_order')->get();
 
         return view('schools.studio.create-quiz', compact('school', 'quiz', 'subjects', 'levelGroups'));

@@ -542,6 +542,8 @@ Route::middleware(['auth'])->group(function () {
                 // Profile Settings
                 Route::get('/profile-settings', [TutorController::class, 'profileSettings'])->name('profile.settings');
                 Route::put('/profile-settings', [TutorController::class, 'updateProfileSettings'])->name('profile.settings.update');
+                Route::delete('/profile-settings/profile', [TutorController::class, 'destroyTutorProfile'])->name('profile.destroyProfile');
+                Route::delete('/profile-settings/account', [TutorController::class, 'destroyAccount'])->name('profile.destroyAccount');
 
                 // Wallet & Earnings
                 Route::get('/earnings', [TutorEarningsController::class, 'index'])->name('earnings.index');
@@ -554,7 +556,9 @@ Route::middleware(['auth'])->group(function () {
                 Route::get('/schedule/calendar', [TutorScheduleController::class, 'calendar'])->name('schedule.calendar');
                 Route::post('/schedule/block-date', [TutorScheduleController::class, 'blockDate'])->name('schedule.block');
                 Route::delete('/schedule/unblock-date', [TutorScheduleController::class, 'unblockDate'])->name('schedule.unblock');
-                Route::get('/schedule/api/slots/{tutorId}', [TutorScheduleController::class, 'apiSlots'])->name('schedule.api.slots');
+                Route::get('/schedule/api/slots/{tutorId}', [TutorScheduleController::class, 'apiSlots'])
+                    ->middleware('decode.obfuscated')
+                    ->name('schedule.api.slots');
 
                 // Content Studio
                 Route::get('/content', [TutorContentController::class, 'index'])->name('content.index');
@@ -581,7 +585,9 @@ Route::middleware(['auth'])->group(function () {
                 Route::get('/classroom', [TutorController::class, 'classroomHub'])->name('classroom.hub');
                 Route::post('/classroom/instant', [TutorController::class, 'startInstantClassroom'])->name('classroom.instant');
 
-                Route::get('/{tutorId}', [TutorController::class, 'show'])->name('show');
+                Route::get('/{tutorId}', [TutorController::class, 'show'])
+                    ->middleware('decode.obfuscated')
+                    ->name('show');
             });
 
             Route::prefix('bookings')->name('bookings.')->group(function () {
@@ -713,6 +719,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
             Route::get('/tutors/{id}/document/{type}', [AdminController::class, 'viewTutorDocument'])->name('tutors.document');
             Route::post('/tutors/{id}/approve', [AdminController::class, 'approveTutor'])->name('tutors.approve');
             Route::post('/tutors/{id}/reject', [AdminController::class, 'rejectTutor'])->name('tutors.reject');
+            Route::delete('/tutors/{id}/profile', [AdminController::class, 'destroyTutorProfile'])->name('tutors.destroyProfile');
+            Route::delete('/tutors/{id}/account', [AdminController::class, 'destroyTutorAccount'])->name('tutors.destroyAccount');
 
             // Platform Settings (Commission & Payout Config)
             Route::get('/platform-settings', [AdminController::class, 'platformSettings'])->name('platform-settings.index');

@@ -4,6 +4,18 @@
 
 @section('content')
 <div class="p-6 max-w-5xl mx-auto">
+    @if(session('success'))
+        <div class="bg-emerald-100 border border-emerald-300 text-emerald-800 px-4 py-3 rounded-lg mb-6 flex items-center">
+            <i class="fas fa-check-circle mr-2"></i> {{ session('success') }}
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded-lg mb-6 flex items-center">
+            <i class="fas fa-exclamation-triangle mr-2"></i> {{ session('error') }}
+        </div>
+    @endif
+
     <!-- Header -->
     <div class="flex items-center justify-between mb-6">
         <div>
@@ -65,14 +77,30 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4 mb-4 bg-gray-50 dark:bg-gray-700/30 p-4 rounded-lg">
+                @php
+                    $primaryTutorSubject = $tutorProfile->tutorSubjects->firstWhere('is_primary', true)
+                        ?? $tutorProfile->tutorSubjects->first();
+                @endphp
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4 bg-gray-50 dark:bg-gray-700/30 p-4 rounded-lg">
+                    <div>
+                        <span class="text-xs text-gray-500 dark:text-gray-400 font-semibold uppercase">Primary Subject</span>
+                        <div class="text-sm font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1.5 mt-0.5">
+                            @if($primaryTutorSubject && $primaryTutorSubject->subject)
+                                <i class="fas fa-star text-amber-500 text-xs"></i>
+                                <span>{{ $primaryTutorSubject->subject->name }}</span>
+                            @else
+                                <span class="text-gray-500 dark:text-gray-400 font-medium">Not set</span>
+                            @endif
+                        </div>
+                    </div>
                     <div>
                         <span class="text-xs text-gray-500 dark:text-gray-400 font-semibold uppercase">Hourly Rate</span>
-                        <div class="text-sm font-bold text-emerald-600">{{ $tutorProfile->rate_range }}/hr</div>
+                        <div class="text-sm font-bold text-emerald-600 mt-0.5">{{ $tutorProfile->rate_range }}/hr</div>
                     </div>
                     <div>
                         <span class="text-xs text-gray-500 dark:text-gray-400 font-semibold uppercase">Submission Date</span>
-                        <div class="text-sm font-medium text-gray-900 dark:text-white">{{ $tutorProfile->created_at ? $tutorProfile->created_at->format('M d, Y') : 'N/A' }}</div>
+                        <div class="text-sm font-medium text-gray-900 dark:text-white mt-0.5">{{ $tutorProfile->created_at ? $tutorProfile->created_at->format('M d, Y') : 'N/A' }}</div>
                     </div>
                 </div>
 
@@ -89,25 +117,53 @@
 
             <!-- Selected Teaching Subjects & Rates Card -->
             <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-                <div class="flex items-center justify-between mb-4 border-b border-gray-100 dark:border-gray-700 pb-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-gray-100 dark:border-gray-700 pb-3">
                     <h3 class="text-lg font-bold text-gray-900 dark:text-white">Selected Teaching Subjects & Rates</h3>
-                    <span class="bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 text-xs font-bold px-2.5 py-1 rounded-full">
-                        {{ $tutorProfile->tutorSubjects->count() }} Subject(s)
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('admin.subjects.index') }}" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">Manage Subjects</a>
+                        <span class="bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 text-xs font-bold px-2.5 py-1 rounded-full">
+                            {{ $tutorProfile->tutorSubjects->count() }} Subject(s)
+                        </span>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     @forelse($tutorProfile->tutorSubjects as $tutorSubject)
-                        <div class="p-3 bg-gray-50 dark:bg-gray-700/40 rounded-lg border border-gray-200 dark:border-gray-700 flex items-center justify-between">
-                            <div class="flex items-center gap-2.5">
-                                <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs">
+                        @php
+                            $isPrimarySubject = (bool) $tutorSubject->is_primary
+                                || (!$tutorProfile->tutorSubjects->contains('is_primary', true) && $loop->first);
+                        @endphp
+                        <div class="p-3 bg-gray-50 dark:bg-gray-700/40 rounded-lg border {{ $isPrimarySubject ? 'border-blue-400 dark:border-blue-500/70 ring-1 ring-blue-400/30' : 'border-gray-200 dark:border-gray-700' }} flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs shrink-0">
                                     <i class="fas fa-book"></i>
                                 </div>
-                                <span class="font-semibold text-sm text-gray-900 dark:text-white">
-                                    {{ $tutorSubject->subject->name ?? 'Subject #' . $tutorSubject->subject_id }}
-                                </span>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-semibold text-sm text-gray-900 dark:text-white truncate">
+                                            {{ $tutorSubject->subject->name ?? 'Subject #' . $tutorSubject->subject_id }}
+                                        </span>
+                                        @if($isPrimarySubject)
+                                            <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300">
+                                                <i class="fas fa-star text-[10px]"></i> Primary
+                                            </span>
+                                        @endif
+                                        @if($tutorSubject->subject && $tutorSubject->subject->status === \App\Models\Subject::STATUS_PENDING)
+                                            <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
+                                                Custom Request (Pending)
+                                            </span>
+                                        @elseif($tutorSubject->subject && $tutorSubject->subject->status === \App\Models\Subject::STATUS_REJECTED)
+                                            <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-300">
+                                                Rejected
+                                            </span>
+                                        @endif
+                                    </div>
+                                    @if($tutorSubject->education_level)
+                                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ $tutorSubject->education_level }}</div>
+                                    @endif
+                                </div>
                             </div>
-                            <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md">
+                            <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md shrink-0">
                                 GHS {{ number_format($tutorSubject->hourly_rate, 2) }}/hr
                             </span>
                         </div>
@@ -270,6 +326,52 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Danger Zone -->
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-red-200 dark:border-red-900/60 p-6">
+                <h2 class="text-base font-bold text-red-600 dark:text-red-400 mb-2 flex items-center gap-2">
+                    <i class="fas fa-exclamation-triangle"></i> Danger Zone
+                </h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
+                    Removing a tutor profile or user account automatically cancels any active bookings and refunds held student credits.
+                </p>
+
+                <div class="space-y-3">
+                    <button
+                        type="button"
+                        data-admin-delete-trigger
+                        data-form-id="adminDeleteTutorProfileForm"
+                        data-modal-title="Delete Tutor Profile?"
+                        data-modal-desc="This removes {{ $tutorProfile->user->name ?? 'this tutor' }}'s tutor profile, subjects, availability, and verification files, and refunds any active bookings. Their DigiLearn user account stays active."
+                        data-btn-label="Delete Tutor Profile"
+                        class="w-full px-4 py-2.5 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2"
+                    >
+                        <i class="fas fa-user-slash"></i> Delete Tutor Profile Only
+                    </button>
+                    <form id="adminDeleteTutorProfileForm" method="POST" action="{{ route('admin.tutors.destroyProfile', $tutorProfile->id) }}" class="hidden">
+                        @csrf
+                        @method('DELETE')
+                    </form>
+
+                    @if(auth()->user()->is_superuser || auth()->user()->hasRole('super-admin'))
+                        <button
+                            type="button"
+                            data-admin-delete-trigger
+                            data-form-id="adminDeleteTutorAccountForm"
+                            data-modal-title="Delete Tutor Account & Profile?"
+                            data-modal-desc="Super-admin action: Permanently deletes {{ $tutorProfile->user->name ?? 'this tutor' }}'s tutor profile AND soft-deletes their DigiLearn user account, refunding any active bookings."
+                            data-btn-label="Delete User Account"
+                            class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-sm"
+                        >
+                            <i class="fas fa-trash-alt"></i> Delete Full User Account
+                        </button>
+                        <form id="adminDeleteTutorAccountForm" method="POST" action="{{ route('admin.tutors.destroyAccount', $tutorProfile->id) }}" class="hidden">
+                            @csrf
+                            @method('DELETE')
+                        </form>
+                    @endif
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -361,7 +463,51 @@
     }
 
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeDocModal();
+        if (e.key === 'Escape') {
+            closeDocModal();
+            closeAdminDeleteModal();
+        }
+    });
+
+    let pendingAdminDeleteFormId = null;
+
+    function closeAdminDeleteModal() {
+        const modal = document.getElementById('adminDeleteConfirmModal');
+        if (modal) modal.classList.add('hidden');
+        pendingAdminDeleteFormId = null;
+    }
+
+    document.querySelectorAll('[data-admin-delete-trigger]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            pendingAdminDeleteFormId = btn.dataset.formId;
+            document.getElementById('adminDeleteModalTitle').textContent = btn.dataset.modalTitle || 'Confirm Deletion';
+            document.getElementById('adminDeleteModalDesc').textContent = btn.dataset.modalDesc || '';
+            document.getElementById('adminDeleteModalConfirmBtn').textContent = btn.dataset.btnLabel || 'Delete';
+            document.getElementById('adminDeleteConfirmModal').classList.remove('hidden');
+        });
+    });
+
+    document.getElementById('adminDeleteModalCancelBtn')?.addEventListener('click', closeAdminDeleteModal);
+    document.getElementById('adminDeleteModalConfirmBtn')?.addEventListener('click', () => {
+        if (pendingAdminDeleteFormId) {
+            document.getElementById(pendingAdminDeleteFormId)?.submit();
+        }
     });
 </script>
+
+<!-- Admin Deletion Confirmation Modal -->
+<div id="adminDeleteConfirmModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-sm">
+    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-gray-700 p-6">
+        <h3 id="adminDeleteModalTitle" class="text-lg font-bold text-red-600 dark:text-red-400 mb-2">Confirm Deletion</h3>
+        <p id="adminDeleteModalDesc" class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-5"></p>
+        <div class="flex justify-end gap-3">
+            <button type="button" id="adminDeleteModalCancelBtn" class="px-4 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                Cancel
+            </button>
+            <button type="button" id="adminDeleteModalConfirmBtn" class="px-4 py-2 text-xs font-bold rounded-xl bg-red-600 hover:bg-red-700 text-white transition">
+                Delete
+            </button>
+        </div>
+    </div>
+</div>
 @endsection

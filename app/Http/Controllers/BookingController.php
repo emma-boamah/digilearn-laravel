@@ -29,7 +29,7 @@ class BookingController extends Controller
     {
         $request->validate([
             'tutor_id' => 'required|exists:users,id',
-            'subject_id' => 'required|exists:subjects,id',
+            'subject_id' => 'required|exists:subjects,id,status,approved',
             'duration_hours' => 'required|numeric|min:1|max:5',
             'booking_date' => 'nullable|date|after_or_equal:today',
             'start_time' => 'nullable|string',
@@ -41,9 +41,11 @@ class BookingController extends Controller
         $duration = (int) $request->duration_hours;
         $bookingDate = $request->input('booking_date');
         $startTimeStr = $request->input('start_time');
+        $tutorModel = User::find($tutorId);
+        $tutorRouteParam = $tutorModel ? $tutorModel->obfuscated_tutor_id : \App\Services\UrlObfuscator::encode($tutorId);
 
         if ($student->id == $tutorId) {
-            return redirect()->route('tutors.show', ['tutorId' => $tutorId])->with('error', 'You cannot book a session with yourself.');
+            return redirect()->route('tutors.show', ['tutorId' => $tutorRouteParam])->with('error', 'You cannot book a session with yourself.');
         }
 
         $startDateTime = null;
@@ -54,7 +56,7 @@ class BookingController extends Controller
                 $startDateTime = \Carbon\Carbon::parse("{$bookingDate} {$startTimeStr}");
                 $endDateTime = $startDateTime->copy()->addHours($duration);
             } catch (\Exception $e) {
-                return redirect()->route('tutors.show', ['tutorId' => $tutorId])->with('error', 'Invalid date or time slot selected.');
+                return redirect()->route('tutors.show', ['tutorId' => $tutorRouteParam])->with('error', 'Invalid date or time slot selected.');
             }
 
             // Check if slot is already booked (collision check)
@@ -67,7 +69,7 @@ class BookingController extends Controller
                 ->exists();
 
             if ($hasCollision) {
-                return redirect()->route('tutors.show', ['tutorId' => $tutorId])
+                return redirect()->route('tutors.show', ['tutorId' => $tutorRouteParam])
                     ->with('error', 'The selected time slot has already been booked. Please pick another slot.');
             }
         }
@@ -77,7 +79,7 @@ class BookingController extends Controller
         $totalCreditsRequired = $costDetails['total_credits'];
 
         if ($student->credit_balance < $totalCreditsRequired) {
-            return redirect()->route('tutors.show', ['tutorId' => $tutorId])
+            return redirect()->route('tutors.show', ['tutorId' => $tutorRouteParam])
                 ->with('error', "Insufficient credits. You need {$totalCreditsRequired} credits but only have {$student->credit_balance}. Please top up your wallet.");
         }
 
@@ -135,7 +137,7 @@ class BookingController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->route('tutors.show', ['tutorId' => $tutorId])
+            return redirect()->route('tutors.show', ['tutorId' => $tutorRouteParam])
                 ->with('error', 'An error occurred during checkout. Please try again.');
         }
     }

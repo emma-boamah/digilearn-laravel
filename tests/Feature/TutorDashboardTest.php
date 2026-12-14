@@ -171,7 +171,7 @@ class TutorDashboardTest extends TestCase
         $settingsResponse->assertSee('https://example.com/signup-photo.jpg');
         $settingsResponse->assertDontSee('legacy-different.webp');
 
-        $showResponse = $this->actingAs($this->tutorUser)->get(route('tutors.show', $this->tutorUser->id));
+        $showResponse = $this->actingAs($this->tutorUser)->get(route('tutors.show', $this->tutorUser->obfuscated_tutor_id));
         $showResponse->assertStatus(200);
         $showResponse->assertSee('https://example.com/signup-photo.jpg');
         $showResponse->assertDontSee('/document/headshot');
@@ -261,7 +261,7 @@ class TutorDashboardTest extends TestCase
         $indexResponse->assertSee('data-youtube-id="dQw4w9WgXcQ"', false);
         $indexResponse->assertSee('data-fallback-cover="https://example.com/tutor-avatar.jpg"', false);
 
-        $showResponse = $this->actingAs($this->tutorUser)->get(route('tutors.show', $this->tutorUser->id));
+        $showResponse = $this->actingAs($this->tutorUser)->get(route('tutors.show', $this->tutorUser->obfuscated_tutor_id));
         $showResponse->assertStatus(200);
         $showResponse->assertSee('https://www.youtube.com/embed/dQw4w9WgXcQ');
     }
@@ -352,5 +352,283 @@ class TutorDashboardTest extends TestCase
 
         $html = $secondPage->json('html');
         $this->assertEquals(3, substr_count($html, 'class="tutor-card '));
+    }
+
+    public function test_tutor_applicant_and_existing_tutor_can_submit_custom_subjects_with_moderation()
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $existingMath = \App\Models\Subject::create([
+            'name' => 'Core Mathematics',
+            'status' => \App\Models\Subject::STATUS_APPROVED,
+        ]);
+
+        // 1. New applicant applies ONLY with a custom subject not in the catalog
+        $applicant = User::factory()->create([
+            'is_superuser' => true,
+            'google_avatar' => 'https://example.com/applicant.jpg',
+        ]);
+
+        $this->actingAs($applicant)
+            ->post(route('tutors.storeApplication'), [
+                'legal_name' => 'Ama Serwaa',
+                'tagline' => 'Robotics Instructor',
+                'bio' => 'Teaching robotics and embedded systems.',
+                'id_type' => 'passport',
+                'id_document_file' => UploadedFile::fake()->image('passport.png', 200, 200),
+                'qualifications' => 'BSc Computer Engineering',
+                'scheduling_preference' => 'in_app',
+                'communication_handle' => 'ama.robotics',
+                'payout_method' => 'momo',
+                'payout_momo_network' => 'MTN',
+                'payout_momo_number' => '0244000111',
+                'custom_subjects' => [
+                    ['name' => '  Robotics   Engineering ', 'rate' => 95.00],
+                ],
+            ])
+            ->assertRedirect(route('tutors.dashboard'));
+
+        $this->assertDatabaseHas('subjects', [
+            'name' => 'Robotics Engineering',
+            'status' => \App\Models\Subject::STATUS_PENDING,
+            'created_by_user_id' => $applicant->id,
+        ]);
+
+        // Pending subject should NOT appear in approved catalog for other applicants
+        $this->assertCount(1, \App\Models\Subject::approved()->get());
+
+        // 2. Existing tutor adds a custom subject in profile settings and sets it as Primary + case-insensitive duplicate matching
+        $this->actingAs($this->tutorUser)
+            ->put(route('tutors.profile.settings.update'), [
+                'section' => 'subjects',
+                'subjects' => [],
+                'primary_subject_id' => 'custom:0',
+                'custom_subjects' => [
+                    ['name' => 'Biomedical Ethics', 'rate' => 110.00, 'level' => 'Tertiary'],
+                    ['name' => '  core mathematics ', 'rate' => 55.00, 'level' => 'SHS 1–3'],
+                ],
+            ])
+            ->assertRedirect(route('tutors.profile.settings', ['tab' => 'subjects']));
+
+        // Core Mathematics should have been reused case-insensitively without creating a duplicate row
+        $this->assertEquals(1, \App\Models\Subject::whereRaw('LOWER(name) = ?', ['core mathematics'])->count());
+
+        $bioEthics = \App\Models\Subject::where('name', 'Biomedical Ethics')->firstOrFail();
+        $this->assertEquals(\App\Models\Subject::STATUS_PENDING, $bioEthics->status);
+        $this->assertDatabaseHas('tutor_subjects', [
+            'user_id' => $this->tutorUser->id,
+            'subject_id' => $bioEthics->id,
+            'hourly_rate' => 110.00,
+            'is_primary' => true,
+        ]);
+
+        // Pending subject stays hidden on public marketplace/show until approved, while approved Core Mathematics stays visible
+        $publicShow = $this->actingAs($applicant)->get(route('tutors.show', $this->tutorUser->obfuscated_tutor_id));
+        $publicShow->assertOk();
+        $publicShow->assertSee('Core Mathematics');
+        $publicShow->assertDontSee('Biomedical Ethics');
+    }
+
+    public function test_tutor_profile_url_is_obfuscated_and_blocks_numeric_enumeration()
+    {
+        $obfuscatedParam = $this->tutorUser->obfuscated_tutor_id;
+        $expectedSlug = \App\Services\UrlObfuscator::generateSlug($this->tutorUser->name);
+
+        $this->assertStringEndsWith('-' . $expectedSlug, $obfuscatedParam);
+        $this->assertNotEquals((string) $this->tutorUser->id, $obfuscatedParam);
+
+        // Marketplace & dashboard render obfuscated SEO URLs (random IV per render, ending in name slug, never plain numeric ID)
+        $indexResponse = $this->actingAs($this->tutorUser)->get(route('tutors.index'));
+        $indexResponse->assertOk();
+        $indexResponse->assertDontSee('/tutors/' . $this->tutorUser->id . '"', false);
+        $this->assertMatchesRegularExpression(
+            '#/tutors/[A-Za-z0-9_-]+-' . preg_quote($expectedSlug, '#') . '"#',
+            $indexResponse->getContent()
+        );
+
+        $dashboardResponse = $this->actingAs($this->tutorUser)->get(route('tutors.dashboard'));
+        $dashboardResponse->assertOk();
+        $dashboardResponse->assertDontSee('/tutors/' . $this->tutorUser->id . '"', false);
+        $this->assertMatchesRegularExpression(
+            '#/tutors/[A-Za-z0-9_-]+-' . preg_quote($expectedSlug, '#') . '"#',
+            $dashboardResponse->getContent()
+        );
+
+        // Valid obfuscated SEO URL resolves to 200 OK
+        $this->actingAs($this->tutorUser)
+            ->get(route('tutors.show', $obfuscatedParam))
+            ->assertOk()
+            ->assertSee($this->tutorUser->name);
+
+        // Plain numeric ID enumeration & tampered IDs return 404
+        $this->actingAs($this->tutorUser)
+            ->get(route('tutors.show', $this->tutorUser->id))
+            ->assertStatus(404);
+
+        $this->actingAs($this->tutorUser)
+            ->get('/tutors/invalid-token-value')
+            ->assertStatus(404);
+
+        // Slots API also resolves obfuscated tutor identifiers
+        $nextMonday = now()->next(\Carbon\Carbon::MONDAY)->toDateString();
+        $this->actingAs($this->tutorUser)
+            ->getJson(route('tutors.schedule.api.slots', [
+                'tutorId' => $obfuscatedParam,
+                'date' => $nextMonday,
+                'duration_hours' => 1,
+            ]))
+            ->assertOk();
+    }
+
+    public function test_tutor_can_delete_tutor_profile_only_and_is_blocked_with_active_bookings_or_wrong_password()
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $subject = \App\Models\Subject::create([
+            'name' => 'Physics',
+            'status' => \App\Models\Subject::STATUS_APPROVED,
+        ]);
+
+        Storage::disk('public')->put('avatars/tutor-main.png', 'avatar-bytes');
+        Storage::disk('public')->put('tutor-headshots/headshot.png', 'headshot-bytes');
+        Storage::disk('local')->put('tutor-docs/id-card.pdf', 'pdf-bytes');
+
+        $tutor = User::factory()->create([
+            'password' => \Illuminate\Support\Facades\Hash::make('secret123'),
+            'avatar' => 'avatars/tutor-main.png',
+            'is_superuser' => true,
+        ]);
+
+        $tutorRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'tutor', 'guard_name' => 'web']);
+        $tutor->assignRole($tutorRole);
+
+        $profile = TutorProfile::create([
+            'user_id' => $tutor->id,
+            'bio' => 'Physics tutor',
+            'qualifications' => 'MSc Physics',
+            'id_type' => 'ghana_card',
+            'id_document_path' => 'tutor-docs/id-card.pdf',
+            'headshot_path' => 'tutor-headshots/headshot.png',
+            'payout_method' => 'momo',
+            'is_approved' => true,
+            'is_verified' => true,
+        ]);
+
+        \App\Models\TutorSubject::create([
+            'user_id' => $tutor->id,
+            'subject_id' => $subject->id,
+            'hourly_rate' => 60,
+            'is_primary' => true,
+        ]);
+
+        \App\Models\TutorAvailability::create([
+            'tutor_id' => $tutor->id,
+            'day_of_week' => 1,
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+        ]);
+
+        $student = User::factory()->create();
+        $booking = \App\Models\Booking::create([
+            'student_id' => $student->id,
+            'tutor_id' => $tutor->id,
+            'subject_id' => $subject->id,
+            'credits_paid' => 60,
+            'status' => 'confirmed',
+        ]);
+
+        // Wrong password is rejected
+        $this->actingAs($tutor)
+            ->delete(route('tutors.profile.destroyProfile'), ['password' => 'wrong-pass'])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('tutor_profiles', ['id' => $profile->id]);
+
+        // Correct password still blocked while active booking exists
+        $this->actingAs($tutor)
+            ->delete(route('tutors.profile.destroyProfile'), ['password' => 'secret123'])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('tutor_profiles', ['id' => $profile->id]);
+
+        // Once booking completes, tutor profile deletion succeeds while preserving user account & platform avatar
+        $booking->update(['status' => 'completed']);
+
+        $this->actingAs($tutor)
+            ->delete(route('tutors.profile.destroyProfile'), ['password' => 'secret123'])
+            ->assertRedirect(route('dashboard.main'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('tutor_profiles', ['id' => $profile->id]);
+        $this->assertDatabaseMissing('tutor_subjects', ['user_id' => $tutor->id]);
+        $this->assertDatabaseMissing('tutor_availabilities', ['tutor_id' => $tutor->id]);
+        $this->assertDatabaseHas('users', ['id' => $tutor->id, 'deleted_at' => null, 'avatar' => 'avatars/tutor-main.png']);
+        $this->assertFalse($tutor->fresh()->hasRole('tutor'));
+        Storage::disk('local')->assertMissing('tutor-docs/id-card.pdf');
+        Storage::disk('public')->assertMissing('tutor-headshots/headshot.png');
+        Storage::disk('public')->assertExists('avatars/tutor-main.png');
+    }
+
+    public function test_tutor_can_delete_entire_account_and_google_oauth_tutor_confirms_with_delete_text()
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        Storage::disk('public')->put('avatars/full-delete.png', 'avatar-bytes');
+        Storage::disk('local')->put('tutor-docs/full-delete-id.pdf', 'pdf-bytes');
+
+        $tutor = User::factory()->create([
+            'password' => \Illuminate\Support\Facades\Hash::make('secret123'),
+            'avatar' => 'avatars/full-delete.png',
+            'is_superuser' => true,
+        ]);
+
+        $profile = TutorProfile::create([
+            'user_id' => $tutor->id,
+            'bio' => 'Math tutor',
+            'qualifications' => 'BSc Math',
+            'id_type' => 'passport',
+            'id_document_path' => 'tutor-docs/full-delete-id.pdf',
+            'payout_method' => 'momo',
+            'is_approved' => true,
+            'is_verified' => true,
+        ]);
+
+        $this->actingAs($tutor)
+            ->delete(route('tutors.profile.destroyAccount'), ['password' => 'secret123'])
+            ->assertRedirect(route('home'))
+            ->assertSessionHas('success');
+
+        $this->assertGuest();
+        $this->assertSoftDeleted('users', ['id' => $tutor->id]);
+        $this->assertDatabaseMissing('tutor_profiles', ['id' => $profile->id]);
+        Storage::disk('public')->assertMissing('avatars/full-delete.png');
+        Storage::disk('local')->assertMissing('tutor-docs/full-delete-id.pdf');
+
+        // Google OAuth tutor confirms with DELETE text
+        $oauthTutor = User::factory()->create([
+            'google_id' => 'google-oauth-999',
+            'is_superuser' => true,
+        ]);
+        $oauthProfile = TutorProfile::create([
+            'user_id' => $oauthTutor->id,
+            'bio' => 'OAuth tutor',
+            'qualifications' => 'BA History',
+            'payout_method' => 'momo',
+            'is_approved' => true,
+            'is_verified' => true,
+        ]);
+
+        $this->actingAs($oauthTutor)
+            ->delete(route('tutors.profile.destroyProfile'), ['confirm_text' => 'NOPE'])
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('tutor_profiles', ['id' => $oauthProfile->id]);
+
+        $this->actingAs($oauthTutor)
+            ->delete(route('tutors.profile.destroyAccount'), ['confirm_text' => 'DELETE'])
+            ->assertRedirect(route('home'));
+        $this->assertSoftDeleted('users', ['id' => $oauthTutor->id]);
     }
 }
