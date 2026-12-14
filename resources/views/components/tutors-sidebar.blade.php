@@ -167,15 +167,26 @@
 
             <div class="sidebar-section">
                 <div class="sidebar-section-title">Account</div>
-                <a href="{{ route('settings.billing') }}"
-                    class="sidebar-menu-item {{ request()->routeIs('settings.billing') ? 'active' : '' }}">
-                    <svg class="sidebar-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                    </svg>
-                    <span class="sidebar-menu-text"><span class="full-label">Subscription & Billing</span><span class="short-label">Billing</span></span>
-                    <div class="tooltip">Subscription & Billing</div>
-                </a>
+                @auth
+                    <a href="{{ route('settings.billing') }}"
+                        class="sidebar-menu-item {{ request()->routeIs('settings.billing') ? 'active' : '' }}">
+                        <svg class="sidebar-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                        </svg>
+                        <span class="sidebar-menu-text"><span class="full-label">Subscription & Billing</span><span class="short-label">Billing</span></span>
+                        <div class="tooltip">Subscription & Billing</div>
+                    </a>
+                @else
+                    <a href="{{ route('login', ['redirect_to' => url()->current()]) }}" class="sidebar-menu-item">
+                        <svg class="sidebar-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                        </svg>
+                        <span class="sidebar-menu-text"><span class="full-label">Sign In</span><span class="short-label">Login</span></span>
+                        <div class="tooltip">Sign In</div>
+                    </a>
+                @endauth
             </div>
         </div>
     </div>

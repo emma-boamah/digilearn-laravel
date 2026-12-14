@@ -253,9 +253,17 @@ Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
 
+// Public Learning Hub & Personalized Learning Marketplace (Subscription-free for guests & auth users)
+Route::get('/dashboard/main', [DashboardController::class, 'main'])->name('dashboard.main');
+Route::prefix('tutors')->name('tutors.')->group(function () {
+    Route::get('/', [TutorController::class, 'index'])->name('index');
+    Route::get('/schedule/api/slots/{tutorId}', [TutorScheduleController::class, 'apiSlots'])
+        ->middleware('decode.obfuscated')
+        ->name('schedule.api.slots');
+});
+
 // Level selection, lessons, and quizzes (Accessible to authenticated users or guests in Free Access Mode)
 Route::middleware(['subscribed'])->group(function () {
-    Route::get('/dashboard/main', [DashboardController::class, 'main'])->name('dashboard.main');
     Route::get('/dashboard/level-selection', [DashboardController::class, 'levelSelection'])->name('dashboard.level-selection');
     Route::get('/dashboard/change-level', [DashboardController::class, 'levelSelection'])->name('dashboard.change-level');
     Route::get('/dashboard/level-group/{groupId}', [DashboardController::class, 'showLevelGroup'])->name('dashboard.level-group');
@@ -439,10 +447,84 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/grade-opt-out', [NotificationController::class, 'toggleGradeOptOut'])->name('grade-opt-out');
     });
 
+    // Personalized Learning, Bookings, Tutor Portal & Virtual Classroom (Auth required, subscription-free)
+    Route::get('/dashboard/personalized', [DashboardController::class, 'personalized'])->name('dashboard.personalized');
+
+    // Virtual classroom
+    Route::get('/dashboard/join-class', [DashboardController::class, 'joinClass'])->name('dashboard.join-class');
+    Route::get('/dashboard/classroom/{roomId}', [DashboardController::class, 'showClassroom'])->name('dashboard.classroom.show');
+    Route::post('/api/classroom/{roomId}/signal', [VirtualClassroomController::class, 'signal'])->name('classroom.signal');
+    Route::post('/api/classroom/{roomId}/message', [VirtualClassroomController::class, 'sendMessage'])->name('classroom.message');
+    Route::post('/api/classroom/{roomId}/whiteboard', [VirtualClassroomController::class, 'syncWhiteboard'])->name('classroom.whiteboard');
+    Route::get('/api/classroom/{roomId}/ice-servers', [VirtualClassroomController::class, 'getIceServers'])->name('classroom.ice-servers');
+    Route::post('/api/classroom/{roomId}/upload-material', [VirtualClassroomController::class, 'uploadMaterial'])->name('classroom.upload-material');
+    Route::post('/api/classroom/{roomId}/leave', [VirtualClassroomController::class, 'leave'])->name('classroom.leave');
+    Route::post('/api/classroom/{roomId}/lock', [VirtualClassroomController::class, 'toggleLock'])->name('classroom.lock');
+    Route::post('/api/classroom/{roomId}/end', [VirtualClassroomController::class, 'endSession'])->name('classroom.end');
+
+    // Tutors and Bookings (Personalized Learning)
+    Route::prefix('tutors')->name('tutors.')->group(function () {
+        Route::get('/apply', [TutorController::class, 'apply'])->name('apply');
+        Route::post('/apply', [TutorController::class, 'storeApplication'])->name('storeApplication');
+        Route::get('/dashboard', [TutorController::class, 'dashboard'])->name('dashboard');
+
+        // Profile Settings
+        Route::get('/profile-settings', [TutorController::class, 'profileSettings'])->name('profile.settings');
+        Route::put('/profile-settings', [TutorController::class, 'updateProfileSettings'])->name('profile.settings.update');
+        Route::delete('/profile-settings/profile', [TutorController::class, 'destroyTutorProfile'])->name('profile.destroyProfile');
+        Route::delete('/profile-settings/account', [TutorController::class, 'destroyAccount'])->name('profile.destroyAccount');
+
+        // Wallet & Earnings
+        Route::get('/earnings', [TutorEarningsController::class, 'index'])->name('earnings.index');
+        Route::get('/earnings/transactions', [TutorEarningsController::class, 'transactions'])->name('earnings.transactions');
+        Route::get('/earnings/policy', [TutorEarningsController::class, 'policy'])->name('earnings.policy');
+        Route::post('/earnings/payout', [TutorEarningsController::class, 'requestPayout'])->name('earnings.payout');
+
+        // Schedule & Availability
+        Route::get('/schedule/availability', [TutorScheduleController::class, 'availability'])->name('schedule.availability');
+        Route::post('/schedule/availability', [TutorScheduleController::class, 'storeAvailability'])->name('schedule.availability.store');
+        Route::get('/schedule/calendar', [TutorScheduleController::class, 'calendar'])->name('schedule.calendar');
+        Route::post('/schedule/block-date', [TutorScheduleController::class, 'blockDate'])->name('schedule.block');
+        Route::delete('/schedule/unblock-date', [TutorScheduleController::class, 'unblockDate'])->name('schedule.unblock');
+
+        // Content Studio
+        Route::get('/content', [TutorContentController::class, 'index'])->name('content.index');
+        Route::get('/content/course/create', [TutorContentController::class, 'createCourse'])->name('content.course.create');
+        Route::post('/content/course', [TutorContentController::class, 'storeCourse'])->name('content.course.store');
+        Route::post('/content/video', [TutorContentController::class, 'storeVideo'])->name('content.video.store');
+        Route::post('/content/document', [TutorContentController::class, 'storeDocument'])->name('content.document.store');
+        Route::post('/content/quiz', [TutorContentController::class, 'storeQuiz'])->name('content.quiz.store');
+        Route::delete('/content/course/{id}', [TutorContentController::class, 'deleteCourse'])->name('content.course.delete');
+
+        // Booking Requests
+        Route::get('/my-bookings', [TutorBookingController::class, 'incoming'])->name('bookings.index');
+        Route::post('/my-bookings/{id}/accept', [TutorBookingController::class, 'accept'])->name('bookings.accept');
+        Route::post('/my-bookings/{id}/decline', [TutorBookingController::class, 'decline'])->name('bookings.decline');
+        Route::post('/my-bookings/{id}/reschedule', [TutorBookingController::class, 'reschedule'])->name('bookings.reschedule');
+        Route::post('/my-bookings/{id}/notes', [TutorBookingController::class, 'sessionNotes'])->name('bookings.notes');
+        Route::get('/my-bookings/history', [TutorBookingController::class, 'history'])->name('bookings.history');
+
+        // Analytics
+        Route::get('/analytics', [TutorAnalyticsController::class, 'index'])->name('analytics.index');
+        Route::get('/analytics/api', [TutorAnalyticsController::class, 'apiStats'])->name('analytics.api');
+
+        // Live Classroom Hub & Instant Room Launcher
+        Route::get('/classroom', [TutorController::class, 'classroomHub'])->name('classroom.hub');
+        Route::post('/classroom/instant', [TutorController::class, 'startInstantClassroom'])->name('classroom.instant');
+    });
+
+    Route::prefix('bookings')->name('bookings.')->group(function () {
+        Route::get('/checkout', function () {
+            return redirect()->route('tutors.index');
+        });
+        Route::post('/checkout', [BookingController::class, 'checkout'])->name('checkout');
+        Route::get('/{bookingId}/confirm', [BookingController::class, 'confirm'])->name('confirm'); // Could be webhook later
+        Route::post('/{bookingId}/complete', [BookingController::class, 'complete'])->name('complete');
+    });
+
     // Restricted Premium Routes (Subscribed only)
     Route::middleware(['subscribed'])->group(
         function () {
-            Route::get('/dashboard/personalized', [DashboardController::class, 'personalized'])->name('dashboard.personalized');
             Route::get('/dashboard/shop', [DashboardController::class, 'shop'])->name('dashboard.shop');
             Route::post('/dashboard/document/{docId}/synthesize', [DocumentController::class, 'synthesizeCognitiveStructure'])->name('dashboard.document.synthesize');
             Route::post('/dashboard/document/evaluate-recall', [DocumentController::class, 'evaluateRecallCheck'])->name('dashboard.document.evaluate-recall');
@@ -520,85 +602,6 @@ Route::middleware(['auth'])->group(function () {
             }
             );
 
-            // Virtual classroom
-            Route::get('/dashboard/join-class', [DashboardController::class, 'joinClass'])->name('dashboard.join-class');
-            Route::get('/dashboard/classroom/{roomId}', [DashboardController::class, 'showClassroom'])->name('dashboard.classroom.show');
-            Route::post('/api/classroom/{roomId}/signal', [VirtualClassroomController::class, 'signal'])->name('classroom.signal');
-            Route::post('/api/classroom/{roomId}/message', [VirtualClassroomController::class, 'sendMessage'])->name('classroom.message');
-            Route::post('/api/classroom/{roomId}/whiteboard', [VirtualClassroomController::class, 'syncWhiteboard'])->name('classroom.whiteboard');
-            Route::get('/api/classroom/{roomId}/ice-servers', [VirtualClassroomController::class, 'getIceServers'])->name('classroom.ice-servers');
-            Route::post('/api/classroom/{roomId}/upload-material', [VirtualClassroomController::class, 'uploadMaterial'])->name('classroom.upload-material');
-            Route::post('/api/classroom/{roomId}/leave', [VirtualClassroomController::class, 'leave'])->name('classroom.leave');
-            Route::post('/api/classroom/{roomId}/lock', [VirtualClassroomController::class, 'toggleLock'])->name('classroom.lock');
-            Route::post('/api/classroom/{roomId}/end', [VirtualClassroomController::class, 'endSession'])->name('classroom.end');
-
-            // Tutors and Bookings (Personalized Learning)
-            Route::prefix('tutors')->name('tutors.')->group(function () {
-                Route::get('/', [TutorController::class, 'index'])->name('index');
-                Route::get('/apply', [TutorController::class, 'apply'])->name('apply');
-                Route::post('/apply', [TutorController::class, 'storeApplication'])->name('storeApplication');
-                Route::get('/dashboard', [TutorController::class, 'dashboard'])->name('dashboard');
-
-                // Profile Settings
-                Route::get('/profile-settings', [TutorController::class, 'profileSettings'])->name('profile.settings');
-                Route::put('/profile-settings', [TutorController::class, 'updateProfileSettings'])->name('profile.settings.update');
-                Route::delete('/profile-settings/profile', [TutorController::class, 'destroyTutorProfile'])->name('profile.destroyProfile');
-                Route::delete('/profile-settings/account', [TutorController::class, 'destroyAccount'])->name('profile.destroyAccount');
-
-                // Wallet & Earnings
-                Route::get('/earnings', [TutorEarningsController::class, 'index'])->name('earnings.index');
-                Route::get('/earnings/transactions', [TutorEarningsController::class, 'transactions'])->name('earnings.transactions');
-                Route::get('/earnings/policy', [TutorEarningsController::class, 'policy'])->name('earnings.policy');
-                Route::post('/earnings/payout', [TutorEarningsController::class, 'requestPayout'])->name('earnings.payout');
-                // Schedule & Availability
-                Route::get('/schedule/availability', [TutorScheduleController::class, 'availability'])->name('schedule.availability');
-                Route::post('/schedule/availability', [TutorScheduleController::class, 'storeAvailability'])->name('schedule.availability.store');
-                Route::get('/schedule/calendar', [TutorScheduleController::class, 'calendar'])->name('schedule.calendar');
-                Route::post('/schedule/block-date', [TutorScheduleController::class, 'blockDate'])->name('schedule.block');
-                Route::delete('/schedule/unblock-date', [TutorScheduleController::class, 'unblockDate'])->name('schedule.unblock');
-                Route::get('/schedule/api/slots/{tutorId}', [TutorScheduleController::class, 'apiSlots'])
-                    ->middleware('decode.obfuscated')
-                    ->name('schedule.api.slots');
-
-                // Content Studio
-                Route::get('/content', [TutorContentController::class, 'index'])->name('content.index');
-                Route::get('/content/course/create', [TutorContentController::class, 'createCourse'])->name('content.course.create');
-                Route::post('/content/course', [TutorContentController::class, 'storeCourse'])->name('content.course.store');
-                Route::post('/content/video', [TutorContentController::class, 'storeVideo'])->name('content.video.store');
-                Route::post('/content/document', [TutorContentController::class, 'storeDocument'])->name('content.document.store');
-                Route::post('/content/quiz', [TutorContentController::class, 'storeQuiz'])->name('content.quiz.store');
-                Route::delete('/content/course/{id}', [TutorContentController::class, 'deleteCourse'])->name('content.course.delete');
-
-                // Booking Requests
-                Route::get('/my-bookings', [TutorBookingController::class, 'incoming'])->name('bookings.index');
-                Route::post('/my-bookings/{id}/accept', [TutorBookingController::class, 'accept'])->name('bookings.accept');
-                Route::post('/my-bookings/{id}/decline', [TutorBookingController::class, 'decline'])->name('bookings.decline');
-                Route::post('/my-bookings/{id}/reschedule', [TutorBookingController::class, 'reschedule'])->name('bookings.reschedule');
-                Route::post('/my-bookings/{id}/notes', [TutorBookingController::class, 'sessionNotes'])->name('bookings.notes');
-                Route::get('/my-bookings/history', [TutorBookingController::class, 'history'])->name('bookings.history');
-
-                // Analytics
-                Route::get('/analytics', [TutorAnalyticsController::class, 'index'])->name('analytics.index');
-                Route::get('/analytics/api', [TutorAnalyticsController::class, 'apiStats'])->name('analytics.api');
-
-                // Live Classroom Hub & Instant Room Launcher
-                Route::get('/classroom', [TutorController::class, 'classroomHub'])->name('classroom.hub');
-                Route::post('/classroom/instant', [TutorController::class, 'startInstantClassroom'])->name('classroom.instant');
-
-                Route::get('/{tutorId}', [TutorController::class, 'show'])
-                    ->middleware('decode.obfuscated')
-                    ->name('show');
-            });
-
-            Route::prefix('bookings')->name('bookings.')->group(function () {
-                Route::get('/checkout', function () {
-                    return redirect()->route('tutors.index');
-                });
-                Route::post('/checkout', [BookingController::class, 'checkout'])->name('checkout');
-                Route::get('/{bookingId}/confirm', [BookingController::class, 'confirm'])->name('confirm'); // Could be webhook later
-                Route::post('/{bookingId}/complete', [BookingController::class, 'complete'])->name('complete');
-            });
-
             // Recommendations & Search
             Route::get('/api/dashboard/feeds', [RecommendationController::class, 'getDashboardFeeds'])->name('api.dashboard.feeds');
             Route::get('/api/analytics', [RecommendationController::class, 'getAnalytics'])->name('api.analytics');
@@ -640,6 +643,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/reports/{id}/pdf', [App\Http\Controllers\ReportCardController::class, 'downloadPdf'])->name('reports.pdf');
     });
 });
+
+// Public Tutor Profile View (Registered after static /tutors/* routes so slugs never shadow them)
+Route::get('/tutors/{tutorId}', [TutorController::class, 'show'])
+    ->middleware('decode.obfuscated')
+    ->name('tutors.show');
 
 /*
  |--------------------------------------------------------------------------

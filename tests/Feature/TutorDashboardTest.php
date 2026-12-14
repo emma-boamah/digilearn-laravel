@@ -631,4 +631,84 @@ class TutorDashboardTest extends TestCase
             ->assertRedirect(route('home'));
         $this->assertSoftDeleted('users', ['id' => $oauthTutor->id]);
     }
+
+    public function test_hub_and_personalized_learning_are_accessible_without_subscription_while_digilearn_remains_guarded()
+    {
+        PlatformSetting::setValue('subscriptions_enabled', true, 'boolean');
+
+        $obfuscatedId = $this->tutorUser->obfuscated_tutor_id;
+        $nextMonday = now()->next(\Carbon\Carbon::MONDAY)->toDateString();
+
+        // 1. Homepage Learning Hub button points to subscription-free dashboard.main
+        $this->get(route('home', ['show_home' => 'true']))
+            ->assertOk()
+            ->assertSee('href="' . route('dashboard.main') . '"', false);
+
+        // 2. Guest can view Learning Hub and browse Personalized Learning marketplace & tutor profiles
+        $this->get(route('dashboard.main'))
+            ->assertOk()
+            ->assertSee('Personalized learning')
+            ->assertSee(route('tutors.index'));
+
+        $this->get(route('tutors.index'))
+            ->assertOk()
+            ->assertSee($this->tutorUser->name)
+            ->assertSee('Sign In');
+
+        $this->get(route('tutors.show', $obfuscatedId))
+            ->assertOk()
+            ->assertSee($this->tutorUser->name)
+            ->assertSee('Sign In to Book Session')
+            ->assertSee('redirect_to=');
+
+        $this->getJson(route('tutors.schedule.api.slots', [
+            'tutorId' => $obfuscatedId,
+            'date' => $nextMonday,
+            'duration_hours' => 1,
+        ]))->assertOk();
+
+        // Guest still requires authentication for tutor portal & checkout actions
+        $this->get(route('tutors.apply'))->assertRedirect(route('login'));
+        $this->get(route('tutors.dashboard'))->assertRedirect(route('login'));
+        $this->post(route('bookings.checkout'), [])->assertRedirect(route('login'));
+
+        // Guest logging in with redirect_to returns to the intended tutor profile page
+        $returningUser = User::factory()->create([
+            'email' => 'returning_student@gmail.com',
+            'is_superuser' => false,
+            'password' => \Illuminate\Support\Facades\Hash::make('Secret123!'),
+            'email_verified_at' => now(),
+        ]);
+
+        $tutorShowUrl = route('tutors.show', $obfuscatedId);
+        $this->get(route('login', ['redirect_to' => $tutorShowUrl]))->assertOk();
+        $this->post(route('login.submit'), [
+            'email' => $returningUser->email,
+            'password' => 'Secret123!',
+        ])->assertRedirect($tutorShowUrl);
+
+        // 3. Unsubscribed authenticated user can access Learning Hub, Personalized Learning, tutor application, and classroom hub
+        $freeUser = User::factory()->create([
+            'is_superuser' => false,
+        ]);
+
+        // Unsubscribed user hitting root '/' is sent to Learning Hub instead of subscription-gated level-selection
+        $this->actingAs($freeUser)->get(route('home'))
+            ->assertRedirect(route('dashboard.main'));
+
+        $this->actingAs($freeUser)->get(route('dashboard.main'))
+            ->assertOk()
+            ->assertSee('Personalized learning');
+
+        $this->actingAs($freeUser)->get(route('tutors.index'))->assertOk();
+        $this->actingAs($freeUser)->get(route('tutors.show', $obfuscatedId))
+            ->assertOk()
+            ->assertSee('Confirm & Book Session', false);
+        $this->actingAs($freeUser)->get(route('tutors.apply'))->assertOk();
+        $this->actingAs($freeUser)->get(route('dashboard.join-class'))->assertOk();
+
+        // DigiLearn curriculum routes remain guarded by subscription when subscriptions_enabled = true
+        $this->actingAs($freeUser)->get(route('dashboard.digilearn'))
+            ->assertRedirect(route('pricing'));
+    }
 }
