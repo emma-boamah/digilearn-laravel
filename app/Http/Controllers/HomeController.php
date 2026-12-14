@@ -20,17 +20,13 @@ class HomeController extends Controller
                 return redirect()->route('admin.dashboard');
             }
 
-            // For regular users, redirect to their dashboard
+            // Sync level group session if present and send regular users to Learning Hub
             $selectedLevelGroup = $user->current_level_group ?? session('selected_level_group');
-            
-            if ($selectedLevelGroup) {
-                if (!session('selected_level_group')) {
-                    session(['selected_level_group' => $selectedLevelGroup]);
-                }
-                return redirect()->route('dashboard.main');
-            } else {
-                return redirect()->route('dashboard.level-selection');
+            if ($selectedLevelGroup && !session('selected_level_group')) {
+                session(['selected_level_group' => $selectedLevelGroup]);
             }
+
+            return redirect()->route('dashboard.main');
         }
 
         $courseCategories = [

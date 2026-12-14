@@ -757,7 +757,7 @@
                         @endauth
 
                         <!-- Learning Hub Button on the far right -->
-                        <a href="{{ route('dashboard.digilearn') }}" class="btn btn-primary learning-hub-btn">
+                        <a href="{{ route('dashboard.main') }}" class="btn btn-primary learning-hub-btn">
                             Learning Hub
                         </a>
 
@@ -778,7 +778,7 @@
 
                 <!-- Mobile menu -->
                 <div id="mobile-menu">
-                    <a href="{{ route('dashboard.digilearn') }}" class="mobile-menu-item"
+                    <a href="{{ route('dashboard.main') }}" class="mobile-menu-item"
                         style="background: var(--secondary-blue); color: #ffffff !important; border-color: var(--secondary-blue);">
                         Learning Hub
                     </a>

@@ -1198,9 +1198,15 @@
                             </div>
                         </div>
 
-                        <button type="submit" class="submit-booking-btn">
-                            <i class="fa-solid fa-calendar-check"></i> Confirm & Book Session
-                        </button>
+                        @auth
+                            <button type="submit" class="submit-booking-btn">
+                                <i class="fa-solid fa-calendar-check"></i> Confirm & Book Session
+                            </button>
+                        @else
+                            <a href="{{ route('login', ['redirect_to' => url()->current()]) }}" class="submit-booking-btn" style="text-decoration: none;">
+                                <i class="fa-solid fa-right-to-bracket"></i> Sign In to Book Session
+                            </a>
+                        @endauth
 
                         <p style="font-size: 0.75rem; color: var(--text-muted); text-align: center; margin-top: 1rem;">
                             <i class="fa-solid fa-shield-halved" style="margin-right: 0.2rem;"></i> Payment is held in secure Escrow until lesson completion.

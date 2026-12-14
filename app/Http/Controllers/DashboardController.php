@@ -308,40 +308,19 @@ class DashboardController extends Controller
     }
 
     /**
-     * Update main dashboard to work with level groups
+     * Learning Hub landing page (accessible to guests and unsubscribed users).
      */
     public function main()
     {
         $user = Auth::user();
-        if (!$user) {
-            return redirect()->route('dashboard.digilearn');
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
+
+        if ($user?->current_level_group && !session('selected_level_group')) {
+            session(['selected_level_group' => $user->current_level_group]);
         }
 
-        $selectedLevelGroup = $user->current_level_group;
-
-        // Check if user has selected a level group
-        if (!$selectedLevelGroup) {
-            // Fallback to session for backward compatibility
-            $selectedLevelGroup = session('selected_level_group');
-
-            if ($selectedLevelGroup) {
-                // Sync session value to DB for persistence if needed? 
-                // Actually, if it's only in session, we might want to keep it that way until they explicitly select.
-                // But definitely sync if DB had it and session didn't.
-            }
-        } else {
-            // DB has it, ensure session is synced
-            if (!session('selected_level_group')) {
-                session(['selected_level_group' => $selectedLevelGroup]);
-            }
-        }
-
-        if (!$selectedLevelGroup) {
-            return redirect()->route('dashboard.level-selection');
-        }
-
-        // Get subscription info for dashboard display
-        $currentSubscription = $user->currentSubscription;
+        // Get subscription info for authenticated user display
+        $currentSubscription = $user?->currentSubscription;
         $subscriptionInfo = null;
 
         if ($currentSubscription) {
@@ -357,9 +336,9 @@ class DashboardController extends Controller
 
         // Log dashboard access
         Log::channel('security')->info('dashboard_main_accessed', [
-            'user_id' => Auth::id(),
+            'user_id' => $user?->id,
             'selected_level_group' => $selectedLevelGroup,
-            'subscription_plan' => $currentSubscription?->pricingPlan?->name ?? 'Free',
+            'subscription_plan' => $currentSubscription?->pricingPlan?->name ?? ($user ? 'Free' : 'Guest'),
             'ip' => request()->ip(),
             'timestamp' => Carbon::now()->toISOString()
         ]);

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 @php
-    $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()->current_level_group ?? 'primary-lower');
+    $currentLevelGroup = $selectedLevelGroup ?? session('selected_level_group', Auth::user()?->current_level_group ?? 'primary-lower');
     $hasFilterBar = trim($__env->yieldContent('filter-bar')) !== '';
     $hasSubjectsFilter = trim($__env->yieldContent('subjects-filter')) !== '';
     $subjectsFilterTopOffset = $hasFilterBar ? '116px' : '60px';
