@@ -349,48 +349,29 @@
                 <!-- STEP 3: Setup & Scheduling -->
                 <div class="step-container" id="step-3">
                     <div class="mb-8">
-                        <h2 class="text-2xl font-bold text-gray-900">Logistics & Scheduling</h2>
-                        <p class="text-sm text-gray-500 mt-1">Configure how students will book and communicate with you.</p>
+                        <h2 class="text-2xl font-bold text-gray-900">Logistics & Payout Setup</h2>
+                        <p class="text-sm text-gray-500 mt-1">All sessions run through DigiLearn's built-in calendar and live classroom.</p>
                     </div>
 
                     <div class="space-y-6">
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-900 mb-1">Scheduling Preference</label>
-                            <p class="text-xs text-gray-500 mb-3">Choose how students will schedule 1-on-1 booking sessions with you.</p>
-
-                            <div class="space-y-3">
-                                <!-- In-App Calendar Option (Recommended) -->
-                                <label class="flex items-start p-3.5 border-2 rounded-xl cursor-pointer hover:border-blue-400 transition bg-blue-50/30 border-blue-500" id="pref_label_in_app">
-                                    <input type="radio" name="scheduling_preference" id="pref_in_app" value="in_app" class="mt-1 text-blue-600 focus:ring-blue-500" {{ old('scheduling_preference', 'in_app') === 'in_app' ? 'checked' : '' }} onchange="toggleSchedulingPreference('in_app')">
-                                    <div class="ml-3">
-                                        <span class="block text-sm font-bold text-gray-900">
-                                            DigiLearn Built-In Calendar <span class="bg-blue-100 text-blue-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full ml-1 uppercase">Recommended</span>
-                                        </span>
-                                        <span class="block text-xs text-gray-500 mt-0.5">Use DigiLearn's interactive availability manager. You can easily configure your weekly time slots in your Tutor Schedule Dashboard.</span>
-                                    </div>
-                                </label>
-
-                                <!-- External Calendly Option -->
-                                <label class="flex items-start p-3.5 border border-gray-200 rounded-xl cursor-pointer hover:border-blue-400 transition bg-white" id="pref_label_external">
-                                    <input type="radio" name="scheduling_preference" id="pref_external" value="external" class="mt-1 text-blue-600 focus:ring-blue-500" {{ old('scheduling_preference') === 'external' ? 'checked' : '' }} onchange="toggleSchedulingPreference('external')">
-                                    <div class="ml-3">
-                                        <span class="block text-sm font-bold text-gray-900">External Scheduling Link (e.g. Calendly)</span>
-                                        <span class="block text-xs text-gray-500 mt-0.5">If you already manage your appointments using Calendly, select this option and enter your link below.</span>
-                                    </div>
-                                </label>
+                        <div class="p-4 border-2 border-blue-500 bg-blue-50/40 rounded-xl flex items-start gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-calendar-check"></i>
                             </div>
-
-                            <!-- External Link Input Container (Hidden by default unless 'external' chosen) -->
-                            <div id="external_link_container" class="{{ old('scheduling_preference') === 'external' ? '' : 'hidden' }} mt-4 bg-gray-50 p-4 rounded-xl border border-gray-200">
-                                <label for="scheduling_link" class="block text-xs font-semibold text-gray-700 mb-1">Calendly / External Scheduling URL</label>
-                                <input type="url" name="scheduling_link" id="scheduling_link" value="{{ old('scheduling_link') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="https://calendly.com/your-username">
+                            <div>
+                                <div class="text-sm font-bold text-gray-900">DigiLearn Built-In Calendar &amp; Live Classroom</div>
+                                <p class="text-xs text-gray-600 mt-0.5 leading-relaxed">
+                                    Students book directly using your weekly availability in the Tutor Schedule Dashboard, and every lesson takes place in DigiLearn's Live Classroom with escrow protection.
+                                </p>
                             </div>
                         </div>
-                        
+
                         <div>
-                            <label for="communication_handle" class="block text-sm font-medium text-gray-700">Backup Communication Handle</label>
-                            <p class="text-xs text-gray-500 mb-1">Skype, Zoom, or Google Meet ID as a backup method for the lessons.</p>
-                            <input type="text" name="communication_handle" id="communication_handle" value="{{ old('communication_handle') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="e.g. Skype: live.john.doe" required>
+                            <label for="admin_support_phone" class="block text-sm font-medium text-gray-700">
+                                Support Phone / WhatsApp <span class="text-xs font-normal text-gray-400">(Optional · Admin Only)</span>
+                            </label>
+                            <p class="text-xs text-gray-500 mb-1">Used only by DigiLearn administrators if we need to reach you urgently about verification, payouts, or bookings. Never visible to students.</p>
+                            <input type="tel" name="admin_support_phone" id="admin_support_phone" value="{{ old('admin_support_phone') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="e.g. +233 24 000 0000">
                         </div>
                         
                         <div>
@@ -909,30 +890,6 @@
                     dropzone.classList.add('border-blue-500', 'bg-blue-50/20');
                 };
                 reader.readAsDataURL(file);
-            }
-        }
-
-        function toggleSchedulingPreference(mode) {
-            const container = document.getElementById('external_link_container');
-            const linkInput = document.getElementById('scheduling_link');
-            const labelInApp = document.getElementById('pref_label_in_app');
-            const labelExternal = document.getElementById('pref_label_external');
-
-            if (mode === 'external') {
-                container.classList.remove('hidden');
-                linkInput.required = true;
-                labelExternal.classList.add('border-blue-500', 'bg-blue-50/30', 'border-2');
-                labelExternal.classList.remove('border-gray-200');
-                labelInApp.classList.remove('border-blue-500', 'bg-blue-50/30', 'border-2');
-                labelInApp.classList.add('border-gray-200');
-            } else {
-                container.classList.add('hidden');
-                linkInput.required = false;
-                linkInput.value = '';
-                labelInApp.classList.add('border-blue-500', 'bg-blue-50/30', 'border-2');
-                labelInApp.classList.remove('border-gray-200');
-                labelExternal.classList.remove('border-blue-500', 'bg-blue-50/30', 'border-2');
-                labelExternal.classList.add('border-gray-200');
             }
         }
     </script>

@@ -501,9 +501,11 @@
             margin-left: var(--sidebar-width-collapsed) !important;
         }
 
-        .youtube-sidebar,
-        .main-content {
+        .youtube-sidebar {
             will-change: transform, width, margin-left;
+        }
+        .main-content {
+            will-change: width, margin-left;
         }
 
         /* Top Header */
@@ -2650,6 +2652,7 @@
         @yield('content')
     </main>
 </div>
+@stack('modals')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
         
 

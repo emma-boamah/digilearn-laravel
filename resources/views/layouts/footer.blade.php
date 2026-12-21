@@ -328,6 +328,9 @@
                         <li>
                             <a href="{{ route('guidelines.account-suspension') }}">Usage Guidelines</a>
                         </li>
+                        <li>
+                            <a href="{{ route('account-deletion.show') }}">Account &amp; Data Deletion</a>
+                        </li>
                     </ul>
                 </div>
             </div>

@@ -603,9 +603,7 @@ class DashboardController extends Controller
             ->get();
 
         foreach ($tutorBookings as $booking) {
-            if ($booking->isInternalClassroom() || ($booking->tutor?->tutorProfile?->scheduling_preference !== 'external')) {
-                $classroomService->provisionForBooking($booking);
-            }
+            $classroomService->provisionForBooking($booking);
         }
         $tutorBookings->load('virtualClass');
 

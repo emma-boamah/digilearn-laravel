@@ -568,6 +568,12 @@
         </div>
     </div>
 
+    @if (session('error'))
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-5" role="alert">
+            {{ session('error') }}
+        </div>
+    @endif
+
     @if ($errors->any())
         <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-5" role="alert">
             <strong class="font-bold">Please check the form for errors:</strong>
@@ -899,21 +905,38 @@
             </div>
 
             <p class="text-xs text-gray-500 mb-4">
-                Active plans will be cancelled immediately without refund. All your data will be wiped from our servers according to our privacy policy.
+                Active plans will be cancelled immediately. Personal data, profile details, and any tutor listings are permanently removed; completed financial records remain only where required for legal compliance.
+                <a href="{{ route('account-deletion.show') }}" class="text-blue-600 underline font-semibold">View data deletion details or submit an assisted deletion request</a>.
             </p>
+            @php
+                $profileActiveBookings = (int) ($deletionBlockers['active_bookings'] ?? 0);
+                $profilePendingPayouts = (int) ($deletionBlockers['pending_payouts'] ?? 0);
+                $profileHasBlockers = $profileActiveBookings > 0 || $profilePendingPayouts > 0;
+            @endphp
+            @if($profileHasBlockers)
+                <div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-lg mb-4">
+                    Immediate self-deletion is blocked while you have
+                    @if($profileActiveBookings > 0) <strong>{{ $profileActiveBookings }} active booking(s)</strong> @endif
+                    @if($profileActiveBookings > 0 && $profilePendingPayouts > 0) and @endif
+                    @if($profilePendingPayouts > 0) <strong>{{ $profilePendingPayouts }} pending payout(s)</strong> @endif.
+                    Complete active sessions first or <a href="{{ route('account-deletion.show') }}" class="underline font-bold">request assisted deletion</a>.
+                </div>
+            @endif
             <form id="deleteAccountForm" action="{{ route('profile.destroy') }}" method="POST">
                 @csrf
                 @method('DELETE')
                 
                 <div class="form-group mb-4">
                     <label class="form-label" for="delete_confirmation_text">Type <strong>DELETE</strong> to confirm</label>
-                    <input type="text" id="delete_confirmation_text" class="form-input" placeholder="DELETE" required autocomplete="off">
+                    <input type="text" id="delete_confirmation_text" name="confirm_text" class="form-input" placeholder="DELETE" required autocomplete="off">
                 </div>
                 
-                <div class="form-group mb-4">
-                    <label class="form-label" for="delete_password_confirm">Verify Password</label>
-                    <input type="password" id="delete_password_confirm" name="password" class="form-input" required autocomplete="current-password">
-                </div>
+                @if(empty($user->google_id))
+                    <div class="form-group mb-4">
+                        <label class="form-label" for="delete_password_confirm">Verify Password</label>
+                        <input type="password" id="delete_password_confirm" name="password" class="form-input" required autocomplete="current-password">
+                    </div>
+                @endif
             </form>
         </div>
         <div class="modal-footer">
@@ -1112,8 +1135,10 @@
         }
 
         function validateDeleteForm() {
-            if (deleteConfirmationText && deletePasswordConfirm && confirmDeleteBtn) {
-                if (deleteConfirmationText.value.trim() === 'DELETE' && deletePasswordConfirm.value.length >= 6) {
+            if (deleteConfirmationText && confirmDeleteBtn) {
+                const typedDelete = deleteConfirmationText.value.trim().toUpperCase() === 'DELETE';
+                const passwordOk = !deletePasswordConfirm || deletePasswordConfirm.value.length >= 1;
+                if (typedDelete && passwordOk) {
                     confirmDeleteBtn.disabled = false;
                     confirmDeleteBtn.classList.remove('opacity-50', 'cursor-not-allowed');
                 } else {
@@ -1123,8 +1148,10 @@
             }
         }
 
-        if (deleteConfirmationText && deletePasswordConfirm) {
+        if (deleteConfirmationText) {
             deleteConfirmationText.addEventListener('input', validateDeleteForm);
+        }
+        if (deletePasswordConfirm) {
             deletePasswordConfirm.addEventListener('input', validateDeleteForm);
         }
     });

@@ -1161,13 +1161,25 @@ class AdminController extends Controller
      */
     private function getDashboardStats()
     {
-        // Count online users using Redis
+        // Count online users using Redis, cross-checked against existing non-deleted users
         $onlineUsers = 0;
         try {
-            // Check if Redis is available
             if (class_exists('\Illuminate\Support\Facades\Redis')) {
                 $keys = Redis::keys('user:*:last_seen');
-                $onlineUsers = count($keys);
+                $onlineUserIds = collect($keys)
+                    ->map(function ($key) {
+                        return preg_match('/user:(\d+):last_seen$/', (string) $key, $matches)
+                            ? (int) $matches[1]
+                            : null;
+                    })
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $onlineUsers = empty($onlineUserIds)
+                    ? 0
+                    : User::whereIn('id', $onlineUserIds)->count();
             } else {
                 throw new \Exception('Redis facade not available');
             }
@@ -6939,7 +6951,7 @@ class AdminController extends Controller
         $tutorAccountService->deleteTutorProfile($tutorProfile, true, $actor->id);
 
         return redirect()->route('admin.tutors.index')
-            ->with('success', "Tutor profile for {$tutorName} has been deleted and any active escrow bookings were refunded.");
+            ->with('success', "Tutor profile for {$tutorName} has been deleted.");
     }
 
     /**
@@ -6951,6 +6963,10 @@ class AdminController extends Controller
 
         if (!($actor->is_superuser || $actor->hasRole('super-admin'))) {
             abort(403, 'Only super administrators can permanently delete user accounts.');
+        }
+
+        if (!$tutorAccountService->verifySuperAdminAuthorization($request, $actor)) {
+            return back()->with('error', 'Incorrect super-admin password or recovery code. Full account deletion was cancelled.');
         }
 
         $tutorProfile = TutorProfile::with('user')->findOrFail($id);
@@ -6971,7 +6987,90 @@ class AdminController extends Controller
         $tutorAccountService->deleteFullUserAccount($targetUser, true, $actor->id);
 
         return redirect()->route('admin.tutors.index')
-            ->with('success', "Account and tutor profile for {$tutorName} have been deleted and any active escrow bookings were refunded.");
+            ->with('success', "Account and tutor profile for {$tutorName} have been deleted.");
+    }
+
+    /**
+     * List submitted account/data deletion requests for super-admin review.
+     */
+    public function accountDeletionRequests()
+    {
+        $requests = \App\Models\AccountDeletionRequest::with(['user', 'processor'])
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->latest()
+            ->paginate(20);
+
+        return view('admin.account-deletions.index', compact('requests'));
+    }
+
+    /**
+     * Approve and execute a pending deletion request (requires super-admin password/recovery key for full account deletion).
+     */
+    public function processAccountDeletionRequest(Request $request, $id, TutorAccountService $tutorAccountService)
+    {
+        $actor = Auth::user();
+        if (!($actor->is_superuser || $actor->hasRole('super-admin'))) {
+            abort(403, 'Only super administrators can process account deletion requests.');
+        }
+
+        $deletionRequest = \App\Models\AccountDeletionRequest::with('user')->findOrFail($id);
+        if ($deletionRequest->status !== 'pending') {
+            return back()->with('info', 'This deletion request has already been processed.');
+        }
+
+        if (!$tutorAccountService->verifySuperAdminAuthorization($request, $actor)) {
+            return back()->with('error', 'Incorrect super-admin password or recovery code.');
+        }
+
+        $targetUser = $deletionRequest->user ?? User::where('email', $deletionRequest->email)->first();
+
+        if ($targetUser && (int) $targetUser->id === (int) $actor->id) {
+            return back()->with('error', 'You cannot delete your own administrator account.');
+        }
+
+        if ($targetUser) {
+            if ($deletionRequest->scope === 'tutor_profile') {
+                if ($targetUser->tutorProfile) {
+                    $tutorAccountService->deleteTutorProfile($targetUser->tutorProfile, true, $actor->id);
+                }
+            } else {
+                $tutorAccountService->deleteFullUserAccount($targetUser, true, $actor->id);
+            }
+        }
+
+        $deletionRequest->update([
+            'status' => 'completed',
+            'processed_by' => $actor->id,
+            'processed_at' => now(),
+            'admin_notes' => $request->input('admin_notes'),
+        ]);
+
+        return back()->with('success', "Deletion request for {$deletionRequest->email} has been completed.");
+    }
+
+    /**
+     * Reject or close a pending account deletion request with optional admin notes.
+     */
+    public function rejectAccountDeletionRequest(Request $request, $id)
+    {
+        $actor = Auth::user();
+        if (!($actor->is_superuser || $actor->hasRole('super-admin'))) {
+            abort(403, 'Only super administrators can manage account deletion requests.');
+        }
+
+        $deletionRequest = \App\Models\AccountDeletionRequest::findOrFail($id);
+        if ($deletionRequest->status !== 'pending') {
+            return back()->with('info', 'This deletion request has already been processed.');
+        }
+
+        $deletionRequest->update([
+            'status' => 'rejected',
+            'processed_by' => $actor->id,
+            'processed_at' => now(),
+            'admin_notes' => $request->input('admin_notes', 'Closed by administrator.'),
+        ]);
+
+        return back()->with('info', "Deletion request for {$deletionRequest->email} has been closed.");
     }
 
     /**

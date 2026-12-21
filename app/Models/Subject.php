@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Services\UrlObfuscator;
 
 class Subject extends Model
 {
@@ -45,6 +46,14 @@ class Subject extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    /**
+     * Encrypted + readable slug token for public subject filter URLs.
+     */
+    public function getObfuscatedIdAttribute(): string
+    {
+        return UrlObfuscator::createSeoUrl($this->id, $this->name ?? 'subject');
     }
 
     /**

@@ -22,6 +22,7 @@ use App\Services\UserActivityService;
 use App\Services\SubscriptionAccessService;
 use App\Services\ResubscriptionService;
 use App\Services\ImageOptimizerService;
+use App\Services\TutorAccountService;
 use App\Helpers\PhoneNormalizerHelper;
 
 class ProfileController extends Controller
@@ -98,6 +99,8 @@ class ProfileController extends Controller
             'progress' => $user->progress()->count(),
         ];
 
+        $deletionBlockers = app(TutorAccountService::class)->getSelfDeletionBlockers($user);
+
         // Auto-detect and save location if missing
         if (!$user->country || !$user->city) {
             try {
@@ -134,7 +137,8 @@ class ProfileController extends Controller
             'gradeOptOuts', 
             'allGradeLevels',
             'subscriptionInfo',
-            'resourceCounts'
+            'resourceCounts',
+            'deletionBlockers'
         );
     }
 
@@ -510,44 +514,32 @@ class ProfileController extends Controller
     /**
      * Delete the user's account
      */
-    public function destroy(Request $request)
+    public function destroy(Request $request, TutorAccountService $tutorAccountService)
     {
-        $request->validate([
-            'password' => 'required|string',
-        ]);
-
         $user = Auth::user();
 
-        // Verify current password
-        if (!Hash::check($request->password, $user->password)) {
+        if (!$tutorAccountService->verifyUserConfirmation($request, $user)) {
+            $message = $tutorAccountService->userConfirmationErrorMessage($user);
+
             if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'The provided password is incorrect.'
-                ], 422);
+                return response()->json(['success' => false, 'message' => $message], 422);
             }
 
-            return redirect()->back()->withErrors(['password' => 'The provided password is incorrect.'])->with('error', 'Account deletion failed: Incorrect password.');
+            return redirect()->back()->withErrors(['password' => $message])->with('error', $message);
+        }
+
+        if ($blockerMessage = $tutorAccountService->formatSelfDeletionBlockerMessage($tutorAccountService->getSelfDeletionBlockers($user))) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $blockerMessage], 422);
+            }
+
+            return redirect()->back()->with('error', $blockerMessage);
         }
 
         try {
-            // Delete avatar if exists
-            if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
-                Storage::disk('public')->delete($user->avatar);
-            }
+            $tutorAccountService->deleteFullUserAccount($user, false, $user->id);
 
-            // Log account deletion
-            Log::info('account_deleted', [
-                'user_id' => $user->id,
-                'email' => $user->email,
-                'ip' => $request->ip(),
-                'timestamp' => now()->toISOString()
-            ]);
-
-            // Logout and delete user
             Auth::logout();
-            $user->delete();
-
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
@@ -559,16 +551,7 @@ class ProfileController extends Controller
                 ]);
             }
 
-            if ($user->google_id) {
-                // Delete Google-related data
-                $user->update([
-                    'google_id' => null,
-                    'google_metadata' => null,
-                    'avatar' => null,
-                ]);
-            }
-
-            return redirect()->route('home')->with('success', 'Account deleted successfully!');
+            return redirect()->route('home')->with('success', 'Your DigiLearn account has been permanently deleted.');
 
         } catch (\Exception $e) {
             Log::error('account_deletion_error', [
