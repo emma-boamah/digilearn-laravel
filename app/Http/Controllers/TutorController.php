@@ -280,7 +280,7 @@ class TutorController extends Controller
             'id_document_back_file' => 'required_if:id_type,national_id,drivers_license|nullable|mimes:pdf,jpeg,png,jpg|max:10240',
             'qualifications' => 'required|string|max:1000',
             'certificates_file' => 'nullable|mimes:pdf,jpeg,png,jpg|max:10240',
-            'intro_video_url' => 'nullable|url',
+            'intro_video_url' => ['required', 'url', 'regex:' . TutorProfile::YOUTUBE_URL_REGEX],
             'communication_handle' => 'nullable|string|max:255',
             'admin_support_phone' => 'nullable|string|max:32',
             'payout_method' => 'required|in:momo,bank',
@@ -297,6 +297,9 @@ class TutorController extends Controller
             'custom_subjects' => 'nullable|array',
             'custom_subjects.*.name' => 'nullable|string|max:100',
             'custom_subjects.*.rate' => 'nullable|numeric|min:0',
+        ], [
+            'intro_video_url.required' => 'Please provide a YouTube intro video link so students can preview your teaching style.',
+            'intro_video_url.regex' => 'Please provide a valid YouTube video URL (youtube.com or youtu.be).',
         ]);
 
         $selectedExistingIds = array_values(array_filter(array_map('intval', $request->input('subjects', []))));
@@ -446,7 +449,7 @@ class TutorController extends Controller
             'tagline' => 'required|string|max:255',
             'bio' => 'required|string|max:1000',
             'qualifications' => 'required|string|max:1000',
-            'intro_video_url' => 'nullable|url',
+            'intro_video_url' => ['required', 'url', 'regex:' . TutorProfile::YOUTUBE_URL_REGEX],
             'communication_handle' => 'nullable|string|max:255',
             'admin_support_phone' => 'nullable|string|max:32',
             'headshot_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
@@ -484,7 +487,10 @@ class TutorController extends Controller
         };
 
         try {
-            $request->validate($rules);
+            $request->validate($rules, [
+                'intro_video_url.required' => 'Please provide a YouTube intro video link so students can preview your teaching style.',
+                'intro_video_url.regex' => 'Please provide a valid YouTube video URL (youtube.com or youtu.be).',
+            ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return redirect()->route('tutors.profile.settings', ['tab' => $section ?? 'profile'])
                 ->withErrors($e->validator)

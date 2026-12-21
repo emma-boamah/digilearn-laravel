@@ -14,6 +14,8 @@ class UploadEngine {
         this.listeners = new Map();
         this.isExpanded = true;
         this.uiInitialized = false;
+        this.autoHideTimer = null;
+        this.isHoveringDrawer = false;
 
         this.csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         this.routes = {
@@ -83,6 +85,7 @@ class UploadEngine {
             expandBtn: document.getElementById('expandDrawerBtn'),
             minimizeBtn: document.getElementById('minimizeDrawerBtn'),
             clearBtn: document.getElementById('clearCompletedUploadsBtn'),
+            closeBtn: document.getElementById('closeUploadDrawerBtn'),
             openNewBtn: document.getElementById('openNewUploadFromDrawer'),
             toastContainer: document.getElementById('uploadToastContainer')
         };
@@ -131,6 +134,23 @@ class UploadEngine {
             });
         }
 
+        if (this.dom.closeBtn) {
+            this.dom.closeBtn.addEventListener('click', () => {
+                this.dismissAllFinishedOrHide();
+            });
+        }
+
+        if (this.dom.drawer) {
+            this.dom.drawer.addEventListener('mouseenter', () => {
+                this.isHoveringDrawer = true;
+                this.cancelAutoHide();
+            });
+            this.dom.drawer.addEventListener('mouseleave', () => {
+                this.isHoveringDrawer = false;
+                this.scheduleAutoHideIfFinished(2500);
+            });
+        }
+
         if (this.dom.openNewBtn) {
             this.dom.openNewBtn.addEventListener('click', () => {
                 const uploadBtn = document.getElementById('uploadBtn') || document.querySelector('[data-upload-trigger]');
@@ -142,19 +162,26 @@ class UploadEngine {
             });
         }
 
-        // Cancel button delegation
+        // Cancel & individual dismiss button delegation
         if (this.dom.taskList) {
             this.dom.taskList.addEventListener('click', (e) => {
                 const cancelBtn = e.target.closest('[data-cancel-task]');
                 if (cancelBtn) {
                     const taskId = cancelBtn.getAttribute('data-cancel-task');
                     this.cancelTask(taskId);
+                    return;
+                }
+                const dismissBtn = e.target.closest('[data-dismiss-task]');
+                if (dismissBtn) {
+                    const taskId = dismissBtn.getAttribute('data-dismiss-task');
+                    this.dismissTask(taskId);
                 }
             });
         }
 
         // Listen to engine lifecycle events to update drawer
         this.on('taskAdded', () => {
+            this.cancelAutoHide();
             this.isExpanded = true;
             this.renderUI();
         });
@@ -166,6 +193,7 @@ class UploadEngine {
         this.on('taskCompleted', (task) => {
             this.renderUI();
             this.showToast('Upload Complete!', `"${task.title}" was processed successfully.`, true);
+            this.scheduleAutoHideIfFinished(4000);
             if (typeof window.fetchContentsData === 'function') {
                 window.fetchContentsData();
             }
@@ -276,7 +304,11 @@ class UploadEngine {
                                     <button type="button" data-cancel-task="${task.id}" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 2px 4px; font-size: 12px;" title="Cancel upload">
                                         <i class="fas fa-times"></i>
                                     </button>
-                                ` : ''}
+                                ` : `
+                                    <button type="button" data-dismiss-task="${task.id}" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 2px 4px; font-size: 12px;" title="Dismiss">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                `}
                             </div>
                         </div>
 
@@ -386,13 +418,29 @@ class UploadEngine {
         return task;
     }
 
+    extractErrorMessage(result, fallback = 'Request failed') {
+        if (result && result.errors && typeof result.errors === 'object') {
+            const firstKey = Object.keys(result.errors)[0];
+            if (firstKey && Array.isArray(result.errors[firstKey]) && result.errors[firstKey][0]) {
+                return result.errors[firstKey][0];
+            }
+        }
+        return (result && result.message) ? result.message : fallback;
+    }
+
     /**
      * Pipeline execution without blocking UI
      */
     async executePackagePipeline(task, finalData, uploadState) {
         try {
-            // STEP 1: Upload Video
-            task.stepDescription = 'Uploading video...';
+            const videoSource = finalData?.video?.video_source || 'local';
+            const hasExternalUrl = !!(finalData?.video?.external_video_url && finalData.video.external_video_url.trim() !== '');
+            const isInstantSource = videoSource === 'youtube' || videoSource === 'mux' || videoSource === 'none' || (videoSource === 'vimeo' && hasExternalUrl);
+
+            // STEP 1: Save URL / Register Metadata / Upload Video File
+            task.stepDescription = isInstantSource
+                ? (videoSource === 'none' ? 'Creating lesson package...' : `Saving ${videoSource.toUpperCase()} video link...`)
+                : 'Uploading video...';
             this.emit('taskProgress', task);
 
             const videoResult = await this.uploadVideoStep(task, finalData, uploadState);
@@ -401,12 +449,16 @@ class UploadEngine {
             }
 
             task.videoId = videoResult.video_id;
-            task.overallProgress = (finalData.documents && finalData.documents.length > 0) || (finalData.quiz && finalData.quiz.questions && finalData.quiz.questions.length > 0) ? 60 : 85;
-            task.stepDescription = 'Video uploaded successfully';
+            const hasDocs = !!(finalData.documents && finalData.documents.length > 0);
+            const hasQuiz = !!(finalData.quiz && (finalData.quiz.questions.length > 0 || window._quizUploadStatus === 'draft'));
+            const needsServerProcessing = !!videoResult.requires_processing;
+
+            task.overallProgress = (hasDocs || hasQuiz) ? 60 : (needsServerProcessing ? 85 : 100);
+            task.stepDescription = needsServerProcessing ? 'Video uploaded, preparing next steps...' : 'Video saved cleanly';
             this.emit('taskProgress', task);
 
             // STEP 2: Upload Documents (if any)
-            if (finalData.documents && finalData.documents.length > 0) {
+            if (hasDocs) {
                 task.stepDescription = `Uploading ${finalData.documents.length} document(s)...`;
                 this.emit('taskProgress', task);
 
@@ -414,12 +466,12 @@ class UploadEngine {
                 if (!docResult.success) {
                     console.warn('Document upload had issues:', docResult.error);
                 }
-                task.overallProgress = (finalData.quiz && finalData.quiz.questions && finalData.quiz.questions.length > 0) ? 80 : 90;
+                task.overallProgress = hasQuiz ? 80 : (needsServerProcessing ? 90 : 95);
                 this.emit('taskProgress', task);
             }
 
             // STEP 3: Upload Quiz (if any)
-            if (finalData.quiz && (finalData.quiz.questions.length > 0 || window._quizUploadStatus === 'draft')) {
+            if (hasQuiz) {
                 task.stepDescription = 'Saving quiz...';
                 this.emit('taskProgress', task);
 
@@ -427,19 +479,26 @@ class UploadEngine {
                 if (!quizResult.success) {
                     console.warn('Quiz upload had issues:', quizResult.error);
                 }
-                task.overallProgress = 90;
+                task.overallProgress = needsServerProcessing ? 90 : 98;
                 this.emit('taskProgress', task);
             }
 
-            // STEP 4: Server Background Processing & Polling
-            task.status = 'processing';
-            task.stepDescription = 'Queued on server for background processing...';
-            task.uploadProgress = 100;
-            task.overallProgress = 95;
-            this.emit('taskProgress', task);
+            // STEP 4: Only poll background queue when a file job was actually dispatched (local or Vimeo file)
+            if (needsServerProcessing) {
+                task.status = 'processing';
+                task.stepDescription = 'Queued on server for background processing...';
+                task.uploadProgress = 100;
+                task.overallProgress = 95;
+                this.emit('taskProgress', task);
 
-            // Start polling background server job
-            await this.pollServerProcessing(task);
+                await this.pollServerProcessing(task);
+            } else {
+                task.status = 'completed';
+                task.uploadProgress = 100;
+                task.overallProgress = 100;
+                task.stepDescription = 'Ready and published!';
+                this.emit('taskCompleted', task);
+            }
 
         } catch (err) {
             if (task.status === 'cancelled') return;
@@ -457,12 +516,13 @@ class UploadEngine {
     async uploadVideoStep(task, finalData, uploadState) {
         const videoFile = finalData.video ? finalData.video.file : null;
         const videoSource = finalData.video ? finalData.video.video_source : 'none';
+        const externalUrl = finalData.video && finalData.video.external_video_url ? finalData.video.external_video_url.trim() : '';
 
         const isUrlBased = ['youtube', 'mux'].includes(videoSource) ||
-            (videoSource === 'vimeo' && finalData.video && finalData.video.external_video_url && finalData.video.external_video_url.trim() !== '');
+            (videoSource === 'vimeo' && externalUrl !== '');
 
-        if (isUrlBased || !videoFile) {
-            // Direct URL registration
+        if (isUrlBased || videoSource === 'none') {
+            // Instant URL or video-less lesson registration (no file upload or polling required)
             const formData = new FormData();
             formData.append('_token', this.csrfToken);
             formData.append('title', finalData.video.title);
@@ -478,10 +538,10 @@ class UploadEngine {
             if (finalData.video.level_ids && finalData.video.level_ids.length > 0) {
                 finalData.video.level_ids.forEach(id => formData.append('level_ids[]', id));
             }
-            if (videoSource === 'vimeo') {
-                formData.append('vimeo_url', finalData.video.external_video_url);
-            } else if (finalData.video.external_video_url) {
-                formData.append('external_video_url', finalData.video.external_video_url);
+            if (videoSource === 'vimeo' && externalUrl) {
+                formData.append('vimeo_url', externalUrl);
+            } else if (externalUrl) {
+                formData.append('external_video_url', externalUrl);
             }
             if (uploadState && uploadState.thumbnail) {
                 formData.append('thumbnail_file', uploadState.thumbnail);
@@ -496,10 +556,18 @@ class UploadEngine {
 
             const result = await response.json();
             if (!response.ok || !result.success) {
-                throw new Error(result.message || 'Failed to create URL video record');
+                throw new Error(this.extractErrorMessage(result, 'Failed to save video record'));
             }
 
-            return { success: true, video_id: result.data.video_id };
+            return {
+                success: true,
+                video_id: result.data.video_id,
+                requires_processing: !!result.data.requires_processing
+            };
+        }
+
+        if (!videoFile) {
+            throw new Error('Please choose a video file to upload.');
         }
 
         // File-based upload: 10MB+ uses parallel chunks
@@ -639,10 +707,14 @@ class UploadEngine {
 
         const finalResult = await finalRes.json();
         if (!finalRes.ok || !finalResult.success) {
-            throw new Error(finalResult.message || 'Failed to finalize video assembly');
+            throw new Error(this.extractErrorMessage(finalResult, 'Failed to finalize video assembly'));
         }
 
-        return { success: true, video_id: finalResult.data.video_id };
+        return {
+            success: true,
+            video_id: finalResult.data.video_id,
+            requires_processing: finalResult.data?.requires_processing ?? true
+        };
     }
 
     /**
@@ -661,6 +733,9 @@ class UploadEngine {
 
         if (finalData.video.category_ids && finalData.video.category_ids.length > 0) {
             finalData.video.category_ids.forEach(id => formData.append('category_ids[]', id));
+        }
+        if (finalData.video.level_ids && finalData.video.level_ids.length > 0) {
+            finalData.video.level_ids.forEach(id => formData.append('level_ids[]', id));
         }
         if (file) {
             formData.append('video_file', file);
@@ -708,10 +783,14 @@ class UploadEngine {
 
         const result = await response.json();
         if (!response.ok || !result.success) {
-            throw new Error(result.message || 'Direct video upload failed');
+            throw new Error(this.extractErrorMessage(result, 'Direct video upload failed'));
         }
 
-        return { success: true, video_id: result.data.video_id };
+        return {
+            success: true,
+            video_id: result.data.video_id,
+            requires_processing: result.data?.requires_processing ?? true
+        };
     }
 
     /**
@@ -883,9 +962,48 @@ class UploadEngine {
     }
 
     /**
+     * Auto-clear finished completed tasks after a short delay when idle
+     */
+    cancelAutoHide() {
+        if (this.autoHideTimer) {
+            clearTimeout(this.autoHideTimer);
+            this.autoHideTimer = null;
+        }
+    }
+
+    scheduleAutoHideIfFinished(delayMs = 4000) {
+        this.cancelAutoHide();
+        const tasks = Array.from(this.tasks.values());
+        if (tasks.length === 0) return;
+
+        const hasActiveOrFailed = tasks.some(t => ['uploading', 'queued', 'processing', 'failed'].includes(t.status));
+        if (hasActiveOrFailed) return;
+
+        this.autoHideTimer = setTimeout(() => {
+            if (this.isHoveringDrawer) return;
+            this.clearCompleted();
+        }, delayMs);
+    }
+
+    dismissTask(taskId) {
+        this.tasks.delete(taskId);
+        this.renderUI();
+    }
+
+    dismissAllFinishedOrHide() {
+        this.cancelAutoHide();
+        this.clearCompleted();
+        if (this.tasks.size > 0) {
+            this.isExpanded = false;
+            this.renderUI();
+        }
+    }
+
+    /**
      * Clear finished tasks from memory
      */
     clearCompleted() {
+        this.cancelAutoHide();
         for (const [id, task] of this.tasks.entries()) {
             if (['completed', 'failed', 'cancelled'].includes(task.status)) {
                 this.tasks.delete(id);
@@ -899,42 +1017,28 @@ class UploadEngine {
             .then(res => res.json())
             .then(data => {
                 if (data.success && data.tasks && data.tasks.length > 0) {
+                    let addedActive = false;
                     data.tasks.forEach(t => {
-                        if (['uploading', 'queued', 'processing'].includes(t.status)) {
-                            if (!this.tasks.has(t.id)) {
-                                const task = {
-                                    id: t.id,
-                                    title: t.title,
-                                    type: t.content_type,
-                                    status: t.status,
-                                    overallProgress: t.progress,
-                                    uploadProgress: 100,
-                                    stepDescription: t.step_description || 'Processing on server...',
-                                    videoId: t.related_video_id,
-                                    abortController: new AbortController()
-                                };
-                                this.tasks.set(t.id, task);
-                                this.pollServerProcessing(task);
-                            }
-                        } else if (['completed', 'failed'].includes(t.status)) {
-                            if (!this.tasks.has(t.id)) {
-                                const task = {
-                                    id: t.id,
-                                    title: t.title,
-                                    type: t.content_type,
-                                    status: t.status,
-                                    overallProgress: t.status === 'completed' ? 100 : t.progress,
-                                    uploadProgress: 100,
-                                    stepDescription: t.step_description || (t.status === 'completed' ? 'Completed' : 'Failed'),
-                                    videoId: t.related_video_id,
-                                    error: t.error_message,
-                                    abortController: new AbortController()
-                                };
-                                this.tasks.set(t.id, task);
-                            }
+                        if (['uploading', 'queued', 'processing'].includes(t.status) && !this.tasks.has(t.id)) {
+                            const task = {
+                                id: t.id,
+                                title: t.title,
+                                type: t.content_type,
+                                status: t.status,
+                                overallProgress: t.progress,
+                                uploadProgress: 100,
+                                stepDescription: t.step_description || 'Processing on server...',
+                                videoId: t.related_video_id,
+                                abortController: new AbortController()
+                            };
+                            this.tasks.set(t.id, task);
+                            this.pollServerProcessing(task);
+                            addedActive = true;
                         }
                     });
-                    this.renderUI();
+                    if (addedActive) {
+                        this.renderUI();
+                    }
                 }
             })
             .catch(err => console.warn('Could not load active upload tasks:', err));

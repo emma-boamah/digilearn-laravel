@@ -207,6 +207,11 @@ class VideoFacadeManager {
     }
 
     handlePlayClick(card) {
+        if (card.classList.contains('related-video-item') && typeof window.switchLesson === 'function' && card.dataset.lessonId) {
+            window.switchLesson(card.dataset.lessonId);
+            return;
+        }
+
         // On mobile, clicking should navigate to the lesson
         const lessonLink = card.querySelector('.lesson-action-btn.primary');
         if (lessonLink) {
@@ -255,6 +260,8 @@ class VideoFacadeManager {
     }
 
     deactivatePreview(card) {
+        if (!card || card.classList.contains('lesson-main-video')) return;
+
         card.dataset.loaded = 'false';
         card.classList.remove('loading', 'playing');
 
@@ -273,7 +280,7 @@ class VideoFacadeManager {
     }
 
     deactivateAllPreviews() {
-        document.querySelectorAll('.video-facade-card.playing').forEach(card => {
+        document.querySelectorAll('.video-facade-card.playing:not(.lesson-main-video), .hover-video-card.playing:not(.lesson-main-video)').forEach(card => {
             this.deactivatePreview(card);
         });
     }
@@ -316,6 +323,8 @@ class VideoFacadeManager {
     }
 
     pauseAutoPlay(card) {
+        if (!card || card.classList.contains('lesson-main-video')) return;
+
         card.dataset.loaded = 'false';
         card.classList.remove('loading', 'playing');
 
@@ -334,7 +343,7 @@ class VideoFacadeManager {
     }
 
     deactivateAllAutoPlay() {
-        document.querySelectorAll('.video-facade-card.playing').forEach(card => {
+        document.querySelectorAll('.video-facade-card.playing:not(.lesson-main-video), .hover-video-card.playing:not(.lesson-main-video)').forEach(card => {
             this.pauseAutoPlay(card);
         });
     }
@@ -657,9 +666,11 @@ class VideoFacadeManager {
     }
 }
 
-// Initialize when DOM is ready
+// Initialize when DOM is ready (preserve instance if already configured in view head)
 document.addEventListener('DOMContentLoaded', () => {
-    window.videoFacadeManager = new VideoFacadeManager();
+    if (!window.videoFacadeManager) {
+        window.videoFacadeManager = new VideoFacadeManager();
+    }
 });
 
 // Export for module usage

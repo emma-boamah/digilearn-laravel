@@ -4903,9 +4903,7 @@
                         }
                     }
                     @endphp
-                    @if(!empty($badgeLevelDisplay))
-                    <div class="lesson-level-badge mobile-video-badge">{{ $badgeLevelDisplay }}</div>
-                    @endif
+                    <div class="lesson-level-badge mobile-video-badge" id="lessonLevelBadge" style="{{ empty($badgeLevelDisplay) ? 'display: none;' : '' }}">{{ $badgeLevelDisplay }}</div>
 
                     @if(isset($lesson) && is_object($lesson) && $lesson instanceof \App\Models\Video)
                     @php
@@ -5033,15 +5031,13 @@
                 </div>
 
                 <!-- Enhanced Lesson Info -->
-                <div class="lesson-info-card">
+                <div class="lesson-info-card" id="lessonInfoCard">
                     <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                        <h1 class="lesson-title" style="margin-bottom: 0;">{{ $lesson['title'] ?? 'Living and Non Living organism' }}</h1>
-                        @if(isset($lesson['is_agent_generated']) && $lesson['is_agent_generated'])
-                            <span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; font-weight: 500; background: #dbeafe; color: #1e40af; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                                AI Found
-                            </span>
-                        @endif
+                        <h1 class="lesson-title" id="lessonTitle" style="margin-bottom: 0;">{{ $lesson['title'] ?? 'Living and Non Living organism' }}</h1>
+                        <span id="lessonAiBadge" style="font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; font-weight: 500; background: #dbeafe; color: #1e40af; display: {{ (isset($lesson['is_agent_generated']) && $lesson['is_agent_generated']) ? 'inline-flex' : 'none' }}; align-items: center; gap: 0.25rem;">
+                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            AI Found
+                        </span>
                     </div>
 
                     <div class="lesson-meta-actions-row">
@@ -5051,20 +5047,20 @@
                                     <path
                                         d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                                 </svg>
-                                {{ $lesson['subject'] ?? 'Science' }}
+                                <span id="lessonSubjectText">{{ $lesson['subject'] ?? 'Science' }}</span>
                             </div>
                             <div class="lesson-meta-item">
                                 <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
                                     <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
-                                {{ $lesson['instructor'] ?? 'Prof. Aboagye' }}
+                                <span id="lessonInstructorText">{{ $lesson['instructor'] ?? 'Prof. Aboagye' }}</span>
                             </div>
                             <div class="lesson-meta-item">
                                 <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
                                     <path
                                         d="M8 7V3a2 2 0 012-2h4a2 2 0 012 2v4m-6 0h6m-6 0l-2 9a2 2 0 002 2h6a2 2 0 002-2l-2-9" />
                                 </svg>
-                                {{ $lesson['year'] ?? '2022' }}
+                                <span id="lessonYearText">{{ $lesson['year'] ?? '2022' }}</span>
                             </div>
                         </div>
 
@@ -5088,14 +5084,12 @@
                         </div>
                     </div>
 
-                    @if(!empty($lesson['description']))
-                    <div class="lesson-description-container">
+                    <div class="lesson-description-container" id="lessonDescriptionContainer" style="{{ empty($lesson['description']) ? 'display: none;' : '' }}">
                         <div class="lesson-description-content" id="lessonDescriptionContent">
-                            {!! $lesson['description'] !!}
+                            {!! $lesson['description'] ?? '' !!}
                         </div>
                         <button class="lesson-description-toggle" id="lessonDescriptionToggle" style="display: none;">Show more</button>
                     </div>
-                    @endif
 
                 </div>
             </div>
@@ -5206,7 +5200,7 @@
     <aside class="lesson-sidebar">
         <!-- Enhanced Action Buttons -->
         <div class="action-buttons-grid">
-            <button class="action-btn action-navigate-btn"
+            <button class="action-btn action-navigate-btn" id="quizActionBtn"
                 data-href="{{ isset($lesson) && !empty($lesson['has_quiz']) ? route('quiz.instructions', ['quizId' => $lesson['encoded_quiz_id']]) : route('quiz.index') }}"
                 data-resource-exists="{{ (isset($lesson) && !empty($lesson['has_quiz'])) ? 'true' : 'false' }}"
                 data-resource-type="quiz">
@@ -5215,13 +5209,11 @@
                         d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm1 14h-2v-2h2v2zm0-4.43c0 .34-.05.62-.16.82-.1.21-.29.41-.57.6-.28.19-.44.33-.49.43-.05.1-.08.27-.08.5h-1.4c0-.42.06-.75.18-.99.12-.24.36-.48.72-.7.24-.16.39-.3.45-.43.06-.13.09-.3.09-.5 0-.31-.08-.55-.25-.72-.17-.17-.42-.26-.74-.26-.35 0-.6.09-.76.27-.15.18-.23.46-.23.85H9c0-.77.21-1.36.63-1.78.43-.41 1.01-.62 1.76-.62.74 0 1.32.2 1.74.6.42.39.63.92.63 1.58-.01.32-.08.61-.22.84l-.01.12z" />
                 </svg>
                 Quiz
-                @if(isset($lesson) && !empty($lesson['has_quiz']))
-                <div class="document-indicator">
+                <div class="document-indicator" id="quiz-indicator" style="{{ (isset($lesson) && !empty($lesson['has_quiz'])) ? 'display: flex;' : 'display: none;' }}">
                     <i class="fas fa-check"></i>
                 </div>
-                @endif
             </button>
-            <button class="action-btn action-navigate-btn"
+            <button class="action-btn action-navigate-btn" id="pdfActionBtn"
                 data-href="{{ route('dashboard.lesson.document', ['lessonId' => \App\Services\UrlObfuscator::encode($lesson['id']), 'type' => 'pdf']) }}"
                 data-resource-type="document">
                 <svg fill="currentColor" viewBox="0 0 24 24">
@@ -5233,7 +5225,7 @@
                     <i class="fas fa-check"></i>
                 </div>
             </button>
-            <button class="action-btn action-navigate-btn"
+            <button class="action-btn action-navigate-btn" id="pptActionBtn"
                 data-href="{{ route('dashboard.lesson.document', ['lessonId' => \App\Services\UrlObfuscator::encode($lesson['id']), 'type' => 'ppt']) }}"
                 data-resource-type="ppt">
                 <svg fill="currentColor" viewBox="0 0 24 24">
@@ -5249,13 +5241,11 @@
         </div>
 
         <!-- Enhanced Notes Section -->
-        <div class="notes-section">
-            @if(isset($note) && $note)
-            <div class="existing-note">
-                <h4>{{ $note->title ?: 'My Notes' }}</h4>
-                <p>Last updated: {{ $note->formatted_updated_at }}</p>
+        <div class="notes-section" id="notesSection">
+            <div class="existing-note" id="notesExistingCard" style="{{ (isset($note) && $note) ? '' : 'display: none;' }}">
+                <h4 id="notesExistingTitle">{{ (isset($note) && $note) ? ($note->title ?: 'My Notes') : 'My Notes' }}</h4>
+                <p id="notesExistingUpdated">{{ (isset($note) && $note) ? ('Last updated: ' . $note->formatted_updated_at) : '' }}</p>
             </div>
-            @endif
             <button class="add-notes-btn" id="addNotesBtn">
                 {{ isset($note) && $note ? 'Edit notes' : 'Add notes' }}
                 <svg fill="currentColor" viewBox="0 0 24 24">
@@ -5288,7 +5278,7 @@
                         <input type="text" class="notes-title-input" id="notesTitleInput"
                             placeholder="Enter notes title..." maxlength="255">
                         <div class="notes-title-suggestions">
-                            <button class="notes-title-suggestion-btn"
+                            <button class="notes-title-suggestion-btn" id="notesSuggestionBtn"
                                 data-title="{{ Str::slug($lesson['title'] ?? '') }}">
                                 Use video title: "{{ Str::limit($lesson['title'] ?? 'Lesson', 30) }}"
                             </button>
@@ -5349,28 +5339,29 @@
         <!-- Enhanced Related Videos -->
         <div class="related-videos-card">
             <h3 class="related-videos-title">Related Lessons</h3>
-
-            @if(isset($relatedLessons) && count($relatedLessons) > 0)
-            @foreach($relatedLessons as $relatedLesson)
-            @include('dashboard.partials.related-lesson-card', ['lesson' => $relatedLesson])
-            @endforeach
-            @else
-            <!-- Sample related videos for demo -->
-            @for($i = 1; $i <= 8; $i++) @php $demoLesson=[ 'id'=> "demo-{$i}",
-                'title' => 'Living and non-living organisms',
-                'subject' => 'Science',
-                'instructor' => 'Prof. Aboagye',
-                'year' => '2022',
-                'video_source' => 'vimeo',
-                'vimeo_id' => '76979871',
-                'level_display' => 'Grade 4',
-                'thumbnail' => '/placeholder.svg?height=104&width=180',
-                'access_info' => ['level' => 'full']
-                ];
-                @endphp
-                @include('dashboard.partials.related-lesson-card', ['lesson' => $demoLesson])
-                @endfor
+            <div id="relatedVideosList">
+                @if(isset($relatedLessons) && count($relatedLessons) > 0)
+                @foreach($relatedLessons as $relatedLesson)
+                @include('dashboard.partials.related-lesson-card', ['lesson' => $relatedLesson])
+                @endforeach
+                @else
+                <!-- Sample related videos for demo -->
+                @for($i = 1; $i <= 8; $i++) @php $demoLesson=[ 'id'=> "demo-{$i}",
+                    'title' => 'Living and non-living organisms',
+                    'subject' => 'Science',
+                    'instructor' => 'Prof. Aboagye',
+                    'year' => '2022',
+                    'video_source' => 'vimeo',
+                    'vimeo_id' => '76979871',
+                    'level_display' => 'Grade 4',
+                    'thumbnail' => '/placeholder.svg?height=104&width=180',
+                    'access_info' => ['level' => 'full']
+                    ];
+                    @endphp
+                    @include('dashboard.partials.related-lesson-card', ['lesson' => $demoLesson])
+                    @endfor
                 @endif
+            </div>
         </div>
     </aside>
 </div>
@@ -5508,8 +5499,29 @@
 </div>
 
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
-    // Global variables for the rich text editor
-    const defaultNoteTitle = '{{ \Illuminate\Support\Str::slug($lesson["title"] ?? "") }}';
+    // Mutable context for the currently active lesson (updated on AJAX related-lesson swaps)
+    window.currentLessonContext = {
+        id: @json($lesson['id'] ?? ''),
+        encodedId: @json(isset($lesson['id']) ? \App\Services\UrlObfuscator::encode($lesson['id']) : ''),
+        title: @json($lesson['title'] ?? ''),
+        slug: @json(\Illuminate\Support\Str::slug($lesson['title'] ?? 'notes')),
+        subject: @json($lesson['subject'] ?? 'General'),
+        instructor: @json($lesson['instructor'] ?? 'Unknown'),
+        year: @json($lesson['year'] ?? date('Y')),
+        level: @json($lesson['level'] ?? ''),
+        levelGroup: @json($lesson['level_group'] ?? ($selectedLevelGroup ?? 'primary-lower')),
+        totalDuration: parseInt(@json($lesson['total_duration'] ?? 300), 10) || 300,
+        videoUrl: @json($lesson['video_url'] ?? ''),
+        thumbnail: @json($lesson['thumbnail'] ?? ''),
+    };
+    window.activeNotesManager = null;
+    window.notesEditorHooks = null;
+
+    // Backward-compatible getter for default note title
+    function getDefaultNoteTitle() {
+        return window.currentLessonContext?.slug || 'notes';
+    }
+
     let notesQuill = null;
 
     // Global constants and functions for the rich text editor
@@ -5543,45 +5555,22 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         document.body.classList.remove('drawer-lock-scroll');
-        console.log('Page loaded, checking Quill availability...');
-        console.log('CSP Nonce available:', !!document.querySelector('meta[name="csp-nonce"]'));
-        console.log('CSRF Token available:', !!document.querySelector('meta[name="csrf-token"]'));
 
-
-        // Check if Quill scripts are present in DOM
-        const quillScripts = document.querySelectorAll('script[src*="quill"]');
-        console.log('Quill script tags found:', quillScripts.length);
-        quillScripts.forEach((script, index) => {
-            console.log(`Quill script ${index + 1}:`, script.src, 'loaded:', script.complete);
-        });
-
-        // Initialize the main video player immediately so it doesn't wait for Quill
+        // Initialize core UI immediately without waiting for external Quill CDN
         if (typeof window.initializeMainLessonVideo === 'function') {
             window.initializeMainLessonVideo();
         }
+        initializeAll();
 
-        // Check if Quill is loaded before initializing
-        if (typeof Quill === 'undefined') {
-            console.warn('Quill.js not loaded yet, waiting...');
-
-            // Try loading Quill manually as a test
-            console.log('Attempting manual Quill load...');
+        // Initialize Quill-dependent notes editor when Quill is ready
+        if (typeof Quill !== 'undefined') {
+            initializeNotesEditor();
+        } else {
             const manualScript = document.createElement('script');
             manualScript.src = 'https://cdn.quilljs.com/1.3.7/quill.min.js';
-            manualScript.onload = () => {
-                console.log('Manual Quill load successful');
-                initializeAll();
-            };
-            manualScript.onerror = () => {
-                console.error('Manual Quill load failed');
-                alert('The notes editor failed to load. Please refresh the page.');
-            };
+            manualScript.onload = () => initializeNotesEditor();
+            manualScript.onerror = () => console.warn('Quill failed to load; notes editor unavailable.');
             document.head.appendChild(manualScript);
-
-            return;
-        } else {
-            console.log('Quill.js already loaded, version:', Quill.version || 'unknown');
-            initializeAll();
         }
     });
 
@@ -5631,11 +5620,10 @@
 
 
     function initializeAll() {
-        // Initialize all functionality
+        // Initialize all functionality independently of Quill
         initializeFilters();
         initializeComments();
         initializeActionButtons();
-        initializeNotesEditor();
         initializeShareModal();
         initializeSaveLesson();
         initializeSearch();
@@ -5705,6 +5693,7 @@
         if (videoSource === 'youtube' && externalVideoId) {
             const iframe = document.createElement('iframe');
             const muteParam = startMuted ? '&mute=1' : '';
+            iframe.id = `yt-player-${mainCard.dataset.videoId || 'main'}-${Date.now()}`;
             iframe.src = `https://www.youtube.com/embed/${externalVideoId}?autoplay=1${muteParam}&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
             iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
             iframe.allowFullscreen = true;
@@ -5773,25 +5762,29 @@
                 unmuteBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
 
-                    if (videoSource === 'youtube') {
+                    const activeSource = mainCard.dataset.videoSource;
+                    const activeEl = preview.querySelector('iframe, video, mux-player');
+                    if (!activeEl) return;
+
+                    if (activeSource === 'youtube') {
                         if (typeof videoProgressTracker !== 'undefined' && videoProgressTracker?.youtubePlayer?.unMute) {
                             videoProgressTracker.youtubePlayer.unMute();
                             videoProgressTracker.youtubePlayer.setVolume(100);
-                        } else if (playerEl.contentWindow) {
-                            playerEl.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
-                            playerEl.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
+                        } else if (activeEl.contentWindow) {
+                            activeEl.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
+                            activeEl.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
                         }
-                    } else if (videoSource === 'vimeo') {
+                    } else if (activeSource === 'vimeo') {
                         const vPlayer = (typeof videoProgressTracker !== 'undefined' && videoProgressTracker?.vimeoPlayer)
                             ? videoProgressTracker.vimeoPlayer
-                            : (typeof Vimeo !== 'undefined' ? new Vimeo.Player(playerEl) : null);
+                            : (typeof Vimeo !== 'undefined' ? new Vimeo.Player(activeEl) : null);
                         if (vPlayer) {
                             vPlayer.setMuted(false).catch(() => {});
                             vPlayer.setVolume(1).catch(() => {});
                         }
                     } else {
-                        playerEl.muted = false;
-                        playerEl.volume = 1;
+                        activeEl.muted = false;
+                        activeEl.volume = 1;
                     }
 
                     unmuteBtn.classList.remove('visible');
@@ -6040,8 +6033,9 @@
         // Mobile detection - Using modern pointer queries with legacy touch fallback
         const isMobile = window.matchMedia("(pointer: coarse)").matches || 'ontouchstart' in window;
 
-        document.querySelectorAll('.hover-video-card').forEach(card => {
-            const videoPreview = card.querySelector('.video-preview');
+        document.querySelectorAll('.hover-video-card:not(.lesson-main-video)').forEach(card => {
+            if (card.dataset.hoverBound === 'true') return;
+            card.dataset.hoverBound = 'true';
 
             if (!isMobile) {
                 // Desktop: hover with debounce
@@ -6059,14 +6053,15 @@
         });
 
         function activatePreview(card) {
+            if (!card || card.classList.contains('lesson-main-video')) return;
             if (card.dataset.loaded === 'true') return;
 
-            // Kill previous preview
+            // Kill previous preview on related cards only (never touch main lesson player)
             if (activePlayer) {
                 activePlayer.pause();
                 activePlayer = null;
-                document.querySelectorAll('.video-preview').forEach(p => p.innerHTML = '');
-                document.querySelectorAll('.hover-video-card').forEach(c => c.dataset.loaded = 'false');
+                document.querySelectorAll('.hover-video-card:not(.lesson-main-video) .video-preview').forEach(p => p.innerHTML = '');
+                document.querySelectorAll('.hover-video-card:not(.lesson-main-video)').forEach(c => c.dataset.loaded = 'false');
             }
 
             const videoId = card.dataset.vimeoId || card.dataset.externalVideoId;
@@ -6123,10 +6118,13 @@
         }
 
         function deactivatePreview(card) {
+            if (!card || card.classList.contains('lesson-main-video')) return;
             card.dataset.loaded = 'false';
 
             const preview = card.querySelector('.video-preview');
-            preview.innerHTML = ''; // destroy iframe
+            if (preview) {
+                preview.innerHTML = ''; // destroy iframe
+            }
 
             if (activePlayer) {
                 activePlayer.pause();
@@ -6134,30 +6132,34 @@
             }
         }
 
-        // Handle lesson link clicks
-        document.addEventListener('click', function (e) {
-            if (e.target.closest('.lesson-link')) {
-                e.preventDefault();
-                const link = e.target.closest('.lesson-link');
-                const lessonId = link.getAttribute('data-lesson-id');
-                if (lessonId) {
-                    window.location.href = `/dashboard/lesson/${lessonId}`;
-                }
-            }
-        });
+        if (!window.videoCardsGlobalsBound) {
+            window.videoCardsGlobalsBound = true;
 
-        // Set periodic ping to keep session alive
-        setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                fetch('/ping', {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json'
+            // Handle lesson link clicks
+            document.addEventListener('click', function (e) {
+                if (e.target.closest('.lesson-link')) {
+                    e.preventDefault();
+                    const link = e.target.closest('.lesson-link');
+                    const lessonId = link.getAttribute('data-lesson-id');
+                    if (lessonId) {
+                        window.location.href = `/dashboard/lesson/${lessonId}`;
                     }
-                });
-            }
-        }, 300000); // 5 minutes
+                }
+            });
+
+            // Set periodic ping to keep session alive
+            setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    fetch('/ping', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            'Accept': 'application/json'
+                        }
+                    });
+                }
+            }, 300000); // 5 minutes
+        }
     }
 
     // Enhanced mobile video scroll functionality
@@ -6297,23 +6299,15 @@
     }
 
     // Enhanced comment interactions
+    let activeBroadcastLessonId = null;
+
     function initializeComments() {
-        const lessonId = '{{ $lesson["id"] ?? "" }}';
         const commentInput = document.getElementById('commentInput');
         const commentSubmitBtn = document.getElementById('commentSubmitBtn');
 
-        // Lazy-load comments when user scrolls to the comments section
-        const commentsCard = document.querySelector('.comments-card');
-        if (commentsCard) {
-            const observer = new IntersectionObserver((entries, obs) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        loadComments();
-                        obs.unobserve(entry.target);
-                    }
-                });
-            }, { rootMargin: '200px' });
-            observer.observe(commentsCard);
+        // Load comments immediately so counts, mobile teaser, and list are ready right away
+        if (window.currentLessonContext?.id) {
+            loadComments();
         }
 
         // Initialize real-time comment broadcasting
@@ -6428,24 +6422,16 @@
     }
 
     // Load comments from server
-    function loadComments() {
-        const lessonId = @json($lesson["id"] ?? "");
+    function loadComments(explicitLessonId = null) {
+        const lessonId = explicitLessonId || window.currentLessonContext?.id || '';
         const commentsList = document.getElementById('commentsList');
-        const loadingComments = document.getElementById('loadingComments');
 
-        console.log('Loading comments for lesson ID:', lessonId);
-
-        if (!lessonId) {
+        if (!lessonId || !commentsList) {
             console.error('No lesson ID available for comments');
             return;
         }
 
-        // Check CSRF token
-        const csrfToken = document.querySelector('meta[name="csrf-token"]');
-        console.log('CSRF token available:', !!csrfToken, 'Value:', csrfToken ? csrfToken.getAttribute('content').substring(0, 10) + '...' : 'none');
-
         const requestUrl = `/dashboard/lesson/${lessonId}/comments`;
-        console.log('Making request to:', requestUrl);
 
         fetch(requestUrl, {
             method: 'GET',
@@ -6455,38 +6441,38 @@
             }
         })
             .then(response => {
-                console.log('Comments response status:', response.status);
-                console.log('Comments response headers:', Object.fromEntries(response.headers.entries()));
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
                 return response.json();
             })
             .then(data => {
-                console.log('Comments data received:', data);
+                if (String(window.currentLessonContext?.id) !== String(lessonId)) {
+                    return; // Discard stale response after quick lesson switch
+                }
                 if (data.success) {
-                    renderComments(data.comments);
-                    document.getElementById('commentsCount').textContent = data.total_count;
-                    document.getElementById('commentsLabel').textContent = data.total_count == 1 ? 'Comment' : 'Comments';
-                    const teaserCount = document.getElementById('teaserCommentsCount');
-                    if (teaserCount) teaserCount.textContent = data.total_count;
-                    updateTeaserSnippet(data.comments);
-                    console.log('Comments loaded successfully, count:', data.total_count);
+                    applyCommentsToUI(data.comments, data.total_count);
                 } else {
-                    console.error('Comments API returned error:', data);
                     commentsList.innerHTML = '<div class="error-message">Failed to load comments: ' + (data.message || 'Unknown error') + '</div>';
                 }
             })
             .catch(error => {
                 console.error('Error loading comments:', error);
-                console.error('Error details:', {
-                    message: error.message,
-                    stack: error.stack,
-                    lessonId: lessonId,
-                    url: requestUrl
-                });
                 commentsList.innerHTML = '<div class="error-message">Failed to load comments: ' + error.message + '</div>';
             });
+    }
+
+    function applyCommentsToUI(comments, totalCount) {
+        const safeComments = Array.isArray(comments) ? comments : [];
+        const resolvedCount = Number.isFinite(Number(totalCount)) ? Number(totalCount) : safeComments.length;
+        renderComments(safeComments);
+        const countEl = document.getElementById('commentsCount');
+        const labelEl = document.getElementById('commentsLabel');
+        const teaserCount = document.getElementById('teaserCommentsCount');
+        if (countEl) countEl.textContent = resolvedCount;
+        if (labelEl) labelEl.textContent = resolvedCount == 1 ? 'Comment' : 'Comments';
+        if (teaserCount) teaserCount.textContent = resolvedCount;
+        updateTeaserSnippet(safeComments);
     }
 
     // Render comments in the UI
@@ -6592,7 +6578,7 @@
 
         const commentInput = document.getElementById('commentInput');
         const commentText = commentInput.value.trim();
-        const lessonId = @json($lesson["id"] ?? "");
+        const lessonId = window.currentLessonContext?.id || '';
 
         if (!commentText || !lessonId) return;
 
@@ -7108,7 +7094,7 @@
     // Submit an inline reply
     function submitInlineReply(parentId, inputEl, containerEl) {
         const commentText = inputEl.value.trim();
-        const lessonId = @json($lesson["id"] ?? "");
+        const lessonId = window.currentLessonContext?.id || '';
 
         if (!commentText || !lessonId) return;
 
@@ -7159,26 +7145,37 @@
 
     // Initialize real-time comment broadcasting
     function initializeCommentBroadcasting() {
-        const lessonId = @json($lesson["id"] ?? "");
+        const lessonId = window.currentLessonContext?.id || '';
 
         if (!lessonId || typeof Echo === 'undefined') {
-            console.log('Broadcasting not available or lesson ID missing');
             return;
         }
+
+        if (activeBroadcastLessonId && String(activeBroadcastLessonId) !== String(lessonId)) {
+            try {
+                Echo.leave(`lesson.${activeBroadcastLessonId}`);
+            } catch (e) {
+                console.debug('Could not leave previous Echo channel:', e);
+            }
+        }
+
+        if (String(activeBroadcastLessonId) === String(lessonId)) {
+            return;
+        }
+        activeBroadcastLessonId = lessonId;
 
         // Listen for new comments on this lesson
         Echo.channel(`lesson.${lessonId}`)
             .listen('.comment.created', (e) => {
-                console.log('New comment received:', e);
+                if (String(window.currentLessonContext?.id) !== String(lessonId)) {
+                    return;
+                }
 
                 // Only add the comment if it's not from the current user
-                // (since they already see their own comment after posting)
                 const currentUserId = '{{ auth()->id() }}';
                 if (e.comment.user.id != currentUserId) {
-                    // Add the new comment to the UI
                     addRealTimeComment(e.comment);
 
-                    // Update comment count
                     const commentsCount = document.getElementById('commentsCount');
                     if (commentsCount) {
                         const currentCount = parseInt(commentsCount.textContent) || 0;
@@ -7188,7 +7185,6 @@
                         if (label) label.textContent = newCount == 1 ? 'Comment' : 'Comments';
                     }
 
-                    // Show success notification
                     showSuccessMessage('New comment added!');
                 }
             });
@@ -7293,7 +7289,7 @@
             const first = comments[0];
             const user = first.user || {};
             const userName = user.name || 'Student';
-            const userAvatar = user.avatar_url;
+            const userAvatar = user.avatar_url || user.avatar || '';
             const initials = userName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'S';
             const rawContent = first.content || first.comment || '';
             const cleanContent = rawContent.replace(/<[^>]*>/g, '').trim();
@@ -7432,7 +7428,7 @@
 
     // Check document availability and show indicators
     function checkDocumentAvailability() {
-        const lessonId = @json($lesson["id"] ?? "");
+        const lessonId = window.currentLessonContext?.id || '';
 
         if (!lessonId) return;
 
@@ -7446,9 +7442,10 @@
         })
             .then(response => response.json())
             .then(data => {
+                if (String(window.currentLessonContext?.id) !== String(lessonId)) return;
                 const pdfIndicator = document.getElementById('pdf-indicator');
-                if (data.exists && pdfIndicator) {
-                    pdfIndicator.style.display = 'flex';
+                if (pdfIndicator) {
+                    pdfIndicator.style.display = data.exists ? 'flex' : 'none';
                 }
             })
             .catch(error => console.error('Error checking PDF availability:', error));
@@ -7463,9 +7460,10 @@
         })
             .then(response => response.json())
             .then(data => {
+                if (String(window.currentLessonContext?.id) !== String(lessonId)) return;
                 const pptIndicator = document.getElementById('ppt-indicator');
-                if (data.exists && pptIndicator) {
-                    pptIndicator.style.display = 'flex';
+                if (pptIndicator) {
+                    pptIndicator.style.display = data.exists ? 'flex' : 'none';
                 }
             })
             .catch(error => console.error('Error checking PPT availability:', error));
@@ -7560,44 +7558,375 @@
         });
     }
 
-    // Add to initializeVideoItems()
-    function initializeVideoItems() {
-        // Related video items
-        document.querySelectorAll('.related-video-item').forEach(item => {
-            item.addEventListener('click', function (e) {
-                if (e.target.closest('.action-icon-btn')) {
-                    return; // Let the global icon handler in digilearn.blade.php deal with it
-                }
+    let activeLessonSwitchController = null;
 
-                const accessLevel = this.dataset.accessLevel;
+    function handleRestrictedLessonCard(card) {
+        const promptData = JSON.parse(card.dataset.upgradePrompt || '{}');
+        const planSlug = promptData.required_plan_slug || 'essential';
 
-                if (accessLevel === 'preview') {
-                    // Restricted content - show upgrade prompt
-                    const promptData = JSON.parse(this.dataset.upgradePrompt || '{}');
-                    const planSlug = promptData.required_plan_slug || 'essential';
+        if (window.videoFacadeManager && window.videoFacadeManager.handleRestrictedAccess) {
+            window.videoFacadeManager.handleRestrictedAccess(card);
+        } else if (window.openUpgradeModal) {
+            window.openUpgradeModal(planSlug);
+        } else {
+            const planName = promptData.required_plan || 'Essential Plus';
+            if (confirm(`This lesson requires the ${planName} plan. Would you like to view our pricing plans?`)) {
+                window.location.href = '/pricing';
+            }
+        }
+    }
 
-                    if (window.videoFacadeManager && window.videoFacadeManager.handleRestrictedAccess) {
-                        window.videoFacadeManager.handleRestrictedAccess(this);
-                    } else if (window.openUpgradeModal) {
-                        window.openUpgradeModal(planSlug);
-                    } else {
-                        // Fallback if modal function not available
-                        const planName = promptData.required_plan || 'Essential Plus';
-                        if (confirm(`This lesson requires the ${planName} plan. Would you like to view our pricing plans?`)) {
-                            window.location.href = '/pricing';
-                        }
-                    }
-                    return;
-                }
+    function updateDescriptionOverflowCheck() {
+        const descriptionContent = document.getElementById('lessonDescriptionContent');
+        const descriptionToggle = document.getElementById('lessonDescriptionToggle');
+        if (!descriptionContent || !descriptionToggle) return;
 
-                const url = this.dataset.href;
-                // Visual feedback
-                this.style.opacity = '0.7';
-                this.style.transform = 'scale(0.98)';
-                // Navigation
-                setTimeout(() => window.location.href = url, 200);
-            });
+        descriptionContent.classList.remove('expanded');
+        descriptionToggle.textContent = 'Show more';
+        const check = () => {
+            const hasOverflow = descriptionContent.scrollHeight > descriptionContent.offsetHeight + 2;
+            descriptionToggle.style.display = hasOverflow ? 'block' : 'none';
+        };
+        [50, 250].forEach(delay => setTimeout(check, delay));
+    }
+
+    function applySwappedLessonData(data, { pushState = true } = {}) {
+        const lesson = data.lesson;
+        if (!lesson) return;
+
+        // 1. Clean up active hover previews on related cards, previous progress tracker, and previous Echo listener
+        if (window.videoFacadeManager && typeof window.videoFacadeManager.deactivateAllPreviews === 'function') {
+            window.videoFacadeManager.deactivateAllPreviews();
+        }
+        document.querySelectorAll('.related-video-item .video-preview').forEach(p => { p.innerHTML = ''; });
+        document.querySelectorAll('.related-video-item').forEach(c => {
+            c.dataset.loaded = 'false';
+            c.classList.remove('loading', 'playing', 'is-switching');
         });
+
+        // Destroy old tracker carefully without letting YT.Player.destroy() remove the new DOM
+        if (typeof videoProgressTracker !== 'undefined' && videoProgressTracker) {
+            videoProgressTracker.destroy();
+            videoProgressTracker = null;
+        }
+
+        const oldMainCard = document.getElementById('lesson-video-player');
+        const oldPreview = oldMainCard ? oldMainCard.querySelector('.video-preview, .csp-video-preview') : null;
+        if (oldPreview) {
+            oldPreview.innerHTML = '';
+        }
+
+        // 2. Update shared lesson context, title, and browser URL
+        window.currentLessonContext = {
+            id: lesson.id,
+            encodedId: lesson.encoded_id,
+            title: lesson.title || 'Lesson',
+            slug: lesson.slug || 'notes',
+            subject: lesson.subject || 'General',
+            instructor: lesson.instructor || 'Unknown',
+            year: lesson.year || new Date().getFullYear().toString(),
+            level: lesson.level || '',
+            levelGroup: lesson.level_group || data.selected_level_group || 'primary-lower',
+            totalDuration: parseInt(lesson.total_duration, 10) || 300,
+            videoUrl: lesson.video_url || '',
+            thumbnail: lesson.thumbnail || '',
+        };
+
+        const appName = @json(config('app.name', 'ShoutOutGh'));
+        document.title = `${window.currentLessonContext.title} - ${appName}`;
+
+        if (pushState && data.url && window.history && typeof window.history.pushState === 'function') {
+            window.history.pushState({ lessonEncodedId: lesson.encoded_id }, document.title, data.url);
+        }
+
+        // 3. Swap video player and re-initialize playback
+        const mainCard = document.getElementById('lesson-video-player');
+        if (mainCard) {
+            mainCard.dataset.playerInitialized = 'false';
+            mainCard.classList.remove('playing');
+            mainCard.dataset.videoId = lesson.id ?? '';
+            mainCard.dataset.videoSource = lesson.video_source || 'local';
+            mainCard.dataset.vimeoId = lesson.vimeo_id || '';
+            mainCard.dataset.externalVideoId = lesson.external_video_id || '';
+            mainCard.dataset.muxPlaybackId = lesson.mux_playback_id || '';
+            mainCard.dataset.videoPath = lesson.video_url || '';
+            mainCard.dataset.title = lesson.title || '';
+
+            const preview = mainCard.querySelector('.video-preview, .csp-video-preview');
+            if (preview) {
+                preview.innerHTML = '';
+                preview.style.opacity = '0';
+            }
+
+            const overlay = mainCard.querySelector('.play-overlay, .csp-play-overlay');
+            if (overlay) {
+                overlay.style.display = 'flex';
+            }
+
+            const thumbWrapper = mainCard.querySelector('.video-facade-thumbnail, .csp-video-thumb');
+            if (thumbWrapper) {
+                thumbWrapper.style.opacity = '1';
+                const thumbImg = thumbWrapper.querySelector('img');
+                if (thumbImg) {
+                    const fallbackThumb = (lesson.video_source === 'youtube' && lesson.external_video_id)
+                        ? `https://img.youtube.com/vi/${lesson.external_video_id}/hqdefault.jpg`
+                        : '/placeholder.svg?height=315&width=560';
+                    thumbImg.setAttribute('data-fallback', fallbackThumb);
+                    thumbImg.src = lesson.thumbnail || fallbackThumb;
+                    thumbImg.alt = lesson.title || 'Lesson Video';
+                }
+            }
+
+            const unmuteBtn = document.getElementById('videoUnmuteBtn');
+            if (unmuteBtn) {
+                unmuteBtn.classList.remove('visible');
+            }
+
+            const levelBadge = document.getElementById('lessonLevelBadge');
+            if (levelBadge) {
+                if (lesson.badge_level_display) {
+                    levelBadge.textContent = lesson.badge_level_display;
+                    levelBadge.style.display = '';
+                } else {
+                    levelBadge.textContent = '';
+                    levelBadge.style.display = 'none';
+                }
+            }
+
+            if (typeof window.initializeMainLessonVideo === 'function') {
+                window.initializeMainLessonVideo();
+            }
+        }
+
+        // 4. Update lesson title, AI badge, metadata, and description
+        const titleEl = document.getElementById('lessonTitle');
+        if (titleEl) titleEl.textContent = window.currentLessonContext.title;
+
+        const aiBadge = document.getElementById('lessonAiBadge');
+        if (aiBadge) aiBadge.style.display = lesson.is_agent_generated ? 'inline-flex' : 'none';
+
+        const subjectEl = document.getElementById('lessonSubjectText');
+        if (subjectEl) subjectEl.textContent = window.currentLessonContext.subject;
+
+        const instructorEl = document.getElementById('lessonInstructorText');
+        if (instructorEl) instructorEl.textContent = window.currentLessonContext.instructor;
+
+        const yearEl = document.getElementById('lessonYearText');
+        if (yearEl) yearEl.textContent = window.currentLessonContext.year;
+
+        const descContainer = document.getElementById('lessonDescriptionContainer');
+        const descContent = document.getElementById('lessonDescriptionContent');
+        if (descContainer && descContent) {
+            if (lesson.description) {
+                descContent.innerHTML = lesson.description;
+                descContainer.style.display = '';
+                updateDescriptionOverflowCheck();
+            } else {
+                descContent.innerHTML = '';
+                descContainer.style.display = 'none';
+            }
+        }
+
+        // 5. Update Quiz, Document, and PPT action buttons & indicators
+        const quizBtn = document.getElementById('quizActionBtn');
+        const quizIndicator = document.getElementById('quiz-indicator');
+        if (quizBtn) {
+            quizBtn.dataset.href = lesson.quiz_url || '{{ route('quiz.index') }}';
+            quizBtn.dataset.resourceExists = lesson.has_quiz ? 'true' : 'false';
+        }
+        if (quizIndicator) {
+            quizIndicator.style.display = lesson.has_quiz ? 'flex' : 'none';
+        }
+
+        const pdfBtn = document.getElementById('pdfActionBtn');
+        const pdfIndicator = document.getElementById('pdf-indicator');
+        if (pdfBtn && data.documents?.pdf_url) {
+            pdfBtn.dataset.href = data.documents.pdf_url;
+        }
+        if (pdfIndicator) {
+            pdfIndicator.style.display = data.documents?.has_pdf ? 'flex' : 'none';
+        }
+
+        const pptBtn = document.getElementById('pptActionBtn');
+        const pptIndicator = document.getElementById('ppt-indicator');
+        if (pptBtn && data.documents?.ppt_url) {
+            pptBtn.dataset.href = data.documents.ppt_url;
+        }
+        if (pptIndicator) {
+            pptIndicator.style.display = data.documents?.has_ppt ? 'flex' : 'none';
+        }
+
+        // 6. Update Save Lesson button
+        const saveBtn = document.querySelector('.action-btn-primary');
+        if (saveBtn && typeof updateSaveButton === 'function') {
+            saveBtn.style.display = '';
+            updateSaveButton(saveBtn, !!data.is_saved);
+        }
+
+        // 7. Reset and update Notes UI + NotesManager
+        if (window.notesEditorHooks && typeof window.notesEditorHooks.syncWithLesson === 'function') {
+            window.notesEditorHooks.syncWithLesson(data.note || null, lesson);
+        }
+        if (window.activeNotesManager) {
+            window.activeNotesManager.lessonId = String(lesson.id);
+        }
+
+        // 8. Swap Comments & mobile teaser immediately and rebind Echo channel
+        const commentInput = document.getElementById('commentInput');
+        if (commentInput) {
+            commentInput.value = '';
+            commentInput.placeholder = 'Add a comment...';
+            delete commentInput.dataset.parentId;
+        }
+        const commentSubmitBtn = document.getElementById('commentSubmitBtn');
+        if (commentSubmitBtn) commentSubmitBtn.style.display = 'none';
+        document.querySelectorAll('.inline-reply-container, .inline-edit-container').forEach(el => el.remove());
+
+        applyCommentsToUI(data.comments || [], data.comments_total ?? 0);
+        initializeCommentBroadcasting();
+
+        // 9. Update Related Lessons sidebar HTML and re-initialize facade/save status
+        const relatedContainer = document.getElementById('relatedVideosList');
+        if (relatedContainer && typeof data.related_lessons_html === 'string') {
+            relatedContainer.innerHTML = data.related_lessons_html;
+            document.dispatchEvent(new CustomEvent('videoCardsUpdated'));
+            initializeVideoCards();
+            if (typeof window.refreshRelatedSaveButtons === 'function') {
+                window.refreshRelatedSaveButtons();
+            }
+        }
+
+        // 10. Scroll smoothly to player if user is further down the page & record silent view analytics
+        if (window.scrollY > 120) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        if (typeof trackLessonAnalytics === 'function') {
+            trackLessonAnalytics(lesson.id, 'view');
+        }
+    }
+
+    window.switchLesson = async function (lessonIdentifier, options = {}) {
+        if (!lessonIdentifier || String(lessonIdentifier).startsWith('demo-')) {
+            return;
+        }
+
+        if (activeLessonSwitchController) {
+            activeLessonSwitchController.abort();
+        }
+        activeLessonSwitchController = new AbortController();
+
+        const commentsList = document.getElementById('commentsList');
+        if (commentsList) {
+            commentsList.innerHTML = '<div class="loading-comments" id="loadingComments"><div class="loading-spinner"></div><span>Loading comments...</span></div>';
+        }
+
+        const stickySection = document.getElementById('stickyVideoSection');
+        if (stickySection) {
+            stickySection.style.opacity = '0.75';
+        }
+
+        try {
+            const response = await fetch(`/dashboard/lesson/${encodeURIComponent(lessonIdentifier)}/details`, {
+                method: 'GET',
+                signal: activeLessonSwitchController.signal,
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            if (response.status === 403) {
+                const payload = await response.json().catch(() => ({}));
+                if (window.openUpgradeModal) {
+                    window.openUpgradeModal('essential');
+                } else {
+                    window.location.href = payload.pricing_url || '/pricing';
+                }
+                return;
+            }
+
+            if (response.status === 422) {
+                const payload = await response.json().catch(() => ({}));
+                window.location.href = payload.redirect_url || '/dashboard/level-selection';
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+            if (!data.success || !data.lesson) {
+                throw new Error(data.message || 'Invalid lesson payload');
+            }
+
+            applySwappedLessonData(data, options);
+        } catch (error) {
+            if (error.name === 'AbortError') {
+                return;
+            }
+            console.error('In-page lesson switch failed, falling back to full navigation:', error);
+            window.location.href = `/dashboard/lesson/${encodeURIComponent(lessonIdentifier)}`;
+        } finally {
+            if (stickySection) {
+                stickySection.style.opacity = '';
+            }
+            document.querySelectorAll('.related-video-item.is-switching').forEach(el => {
+                el.classList.remove('is-switching');
+            });
+        }
+    };
+
+    // Handle clicking a related video card via event delegation so swapped cards work seamlessly
+    function initializeVideoItems() {
+        const relatedContainer = document.getElementById('relatedVideosList') || document;
+        if (relatedContainer.dataset && relatedContainer.dataset.delegatedClickBound === 'true') {
+            return;
+        }
+        if (relatedContainer.dataset) {
+            relatedContainer.dataset.delegatedClickBound = 'true';
+        }
+
+        relatedContainer.addEventListener('click', function (e) {
+            const item = e.target.closest('.related-video-item');
+            if (!item) return;
+
+            if (e.target.closest('.action-icon-btn')) {
+                return; // Save button handler manages this
+            }
+
+            if (item.dataset.accessLevel === 'preview') {
+                handleRestrictedLessonCard(item);
+                return;
+            }
+
+            const encodedId = item.dataset.lessonId;
+            const rawVideoId = item.dataset.videoId;
+            if (!encodedId) {
+                const url = item.dataset.href;
+                if (url) window.location.href = url;
+                return;
+            }
+
+            item.classList.add('is-switching');
+            if (rawVideoId && typeof trackLessonAnalytics === 'function') {
+                trackLessonAnalytics(rawVideoId, 'click', { source: 'related_sidebar' });
+            }
+
+            window.switchLesson(encodedId, { pushState: true });
+        });
+
+        if (!window.lessonPopstateBound) {
+            window.lessonPopstateBound = true;
+            window.addEventListener('popstate', function (e) {
+                const stateId = e.state?.lessonEncodedId;
+                const match = window.location.pathname.match(/\/dashboard\/lesson\/([^/?#]+)/);
+                const targetId = stateId || (match ? match[1] : null);
+                if (targetId && targetId !== window.currentLessonContext?.encodedId) {
+                    window.switchLesson(targetId, { pushState: false });
+                }
+            });
+        }
     }
 
 
@@ -7658,7 +7987,7 @@
 
         // Load existing notes from server
         function loadExistingNotes() {
-            const lessonId = @json($lesson["id"] ?? "");
+            const lessonId = window.currentLessonContext?.id || '';
             if (!lessonId) return Promise.resolve(null);
 
             return fetch(`/dashboard/lesson/${lessonId}/user-notes`, {
@@ -7672,7 +8001,7 @@
                 .then(data => {
                     if (data.success && data.note) {
                         hasExistingNotes = true;
-                        hasCustomTitle = data.note.title !== defaultNoteTitle;
+                        hasCustomTitle = data.note.title !== getDefaultNoteTitle();
                         return data.note;
                     }
                     hasExistingNotes = false;
@@ -7849,7 +8178,7 @@
 
         // Handle title modal skip button
         notesTitleModalSkip.addEventListener('click', function () {
-            pendingTitle = '{{ Str::slug($lesson["title"] ?? "notes") }}'; // Use slug as fallback
+            pendingTitle = getDefaultNoteTitle(); // Use slug as fallback
             hideTitleModal();
             proceedToEditor();
         });
@@ -7860,7 +8189,7 @@
             if (title) {
                 pendingTitle = title;
             } else {
-                pendingTitle = '{{ Str::slug($lesson["title"] ?? "notes") }}'; // Use slug as fallback
+                pendingTitle = getDefaultNoteTitle(); // Use slug as fallback
             }
             hideTitleModal();
             proceedToEditor();
@@ -8003,14 +8332,21 @@
             // Get selected update mode
             const updateMode = document.querySelector('input[name="update_mode"]:checked').value;
 
-            fetch('/dashboard/lesson/{{ $lesson["id"] ?? "" }}/user-notes', {
+            const activeLessonId = window.currentLessonContext?.id || '';
+            if (!activeLessonId) {
+                saveNotesBtn.textContent = originalText;
+                saveNotesBtn.disabled = false;
+                return;
+            }
+
+            fetch(`/dashboard/lesson/${activeLessonId}/user-notes`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                 },
                 body: JSON.stringify({
-                    title: title || '{{ Str::slug($lesson["title"] ?? "notes") }}', // Use title or fallback to slug
+                    title: title || getDefaultNoteTitle(), // Use title or fallback to slug
                     content: content,
                     update_mode: updateMode
                 })
@@ -8042,6 +8378,53 @@
                     saveNotesBtn.disabled = false;
                 });
         });
+
+        // Expose sync hook for in-page lesson swapping
+        window.notesEditorHooks = {
+            syncWithLesson(note, lesson) {
+                isEditorOpen = false;
+                pendingTitle = null;
+                if (notesWrapper) {
+                    notesWrapper.style.display = 'none';
+                }
+
+                const existingCard = document.getElementById('notesExistingCard');
+                const existingTitle = document.getElementById('notesExistingTitle');
+                const existingUpdated = document.getElementById('notesExistingUpdated');
+                const suggestionBtn = document.getElementById('notesSuggestionBtn');
+                const titleInputEl = document.getElementById('notesTitleInput');
+
+                if (suggestionBtn && lesson) {
+                    const slug = lesson.slug || 'notes';
+                    const rawTitle = lesson.title || 'Lesson';
+                    const shortTitle = rawTitle.length > 30 ? rawTitle.substring(0, 30) + '...' : rawTitle;
+                    suggestionBtn.dataset.title = slug;
+                    suggestionBtn.textContent = `Use video title: "${shortTitle}"`;
+                }
+
+                if (note) {
+                    hasExistingNotes = true;
+                    hasCustomTitle = note.title !== getDefaultNoteTitle();
+                    if (existingCard) existingCard.style.display = '';
+                    if (existingTitle) existingTitle.textContent = note.title || 'My Notes';
+                    if (existingUpdated) existingUpdated.textContent = note.updated_at ? `Last updated: ${note.updated_at}` : '';
+                    if (titleInputEl) titleInputEl.value = note.title || '';
+                    if (notesQuill) {
+                        notesQuill.root.innerHTML = note.content || '';
+                    }
+                } else {
+                    hasExistingNotes = false;
+                    hasCustomTitle = false;
+                    if (existingCard) existingCard.style.display = 'none';
+                    if (titleInputEl) titleInputEl.value = '';
+                    if (notesQuill) {
+                        notesQuill.setContents([]);
+                    }
+                }
+
+                updateButtonState();
+            }
+        };
 
         // Clean up on page unload (optional)
         window.addEventListener('beforeunload', () => {
@@ -8164,25 +8547,23 @@
     function initializeSaveLesson() {
         const saveButton = document.querySelector('.action-btn-primary');
 
-        if (!saveButton || !saveButton.textContent.includes('Save Lesson')) {
+        if (!saveButton || (!saveButton.textContent.includes('Save Lesson') && !saveButton.textContent.includes('Saved'))) {
             console.log('Save button not found or not visible');
             return;
         }
 
-        const lessonId = '{{ $lesson["id"] ?? "" }}';
+        const initialLessonId = window.currentLessonContext?.id || '';
 
         // Validate lesson ID exists
-        if (!lessonId) {
+        if (!initialLessonId) {
             console.error('No lesson ID available for save functionality');
             saveButton.style.display = 'none';
             return;
         }
 
-        console.log('Save lesson functionality initialized for lesson:', lessonId);
-
         @auth
         // Check saved status on page load
-        fetch(`/dashboard/lesson/${lessonId}/check-saved`, {
+        fetch(`/dashboard/lesson/${initialLessonId}/check-saved`, {
             method: 'GET',
             headers: {
                 'Accept': 'application/json',
@@ -8191,13 +8572,18 @@
         })
             .then(response => response.json())
             .then(data => {
-                console.log('Save status check response:', data);
+                if (String(window.currentLessonContext?.id) !== String(initialLessonId)) return;
                 updateSaveButton(saveButton, data.saved);
             })
             .catch(error => console.error('Error checking save status:', error));
         @endauth
 
-        // Add click event listener
+        if (saveButton.dataset.saveBound === 'true') {
+            return;
+        }
+        saveButton.dataset.saveBound = 'true';
+
+        // Add click event listener reading active lesson context dynamically
         saveButton.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -8209,7 +8595,9 @@
             }
             @endguest
 
-            console.log('Save button clicked');
+            const ctx = window.currentLessonContext || {};
+            const lessonId = ctx.id;
+            if (!lessonId) return;
 
             const isSaved = this.dataset.saved === 'true';
             const originalContent = this.innerHTML;
@@ -8224,19 +8612,17 @@
 
             const method = isSaved ? 'DELETE' : 'POST';
 
-            // Prepare lesson data from page
+            // Prepare lesson data from current active lesson context
             const lessonData = {
-                lesson_title: "{{ $lesson['title'] ?? 'Unknown Lesson' }}",
-                lesson_subject: "{{ $lesson['subject'] ?? 'General' }}",
-                lesson_instructor: "{{ $lesson['instructor'] ?? 'Unknown' }}",
-                lesson_year: "{{ $lesson['year'] ?? date('Y') }}",
-                lesson_duration: "{{ $lesson['total_duration'] ?? 300 }}",
-                lesson_thumbnail: "{{ $lesson['thumbnail'] ?? '' }}",
-                lesson_video_url: "{{ $lesson['video_url'] ?? '' }}",
-                selected_level: "{{ $selectedLevel ?? 'primary-lower' }}"
+                lesson_title: ctx.title || 'Unknown Lesson',
+                lesson_subject: ctx.subject || 'General',
+                lesson_instructor: ctx.instructor || 'Unknown',
+                lesson_year: ctx.year || new Date().getFullYear().toString(),
+                lesson_duration: ctx.totalDuration || 300,
+                lesson_thumbnail: ctx.thumbnail || '',
+                lesson_video_url: ctx.videoUrl || '',
+                selected_level: ctx.levelGroup || 'primary-lower'
             };
-
-            console.log('Saving lesson with data:', lessonData);
 
             const requestData = isSaved ? {} : lessonData;
 
@@ -8250,14 +8636,12 @@
                 body: JSON.stringify(requestData)
             })
                 .then(response => {
-                    console.log('Save response status:', response.status);
                     if (!response.ok) {
                         throw new Error(`HTTP ${response.status}`);
                     }
                     return response.json();
                 })
                 .then(data => {
-                    console.log('Save response data:', data);
                     if (data.success) {
                         updateSaveButton(this, data.saved);
                         showSuccessMessage(data.message || (isSaved ? 'Lesson removed from saved' : 'Lesson saved successfully'));
@@ -8299,7 +8683,31 @@
         }
     }
 
+    window.refreshRelatedSaveButtons = function () {
+        @auth
+        document.querySelectorAll('.action-icon-btn.save-btn').forEach(btn => {
+            const id = btn.dataset.lessonId;
+            if (!id) return;
+            fetch(`/dashboard/lesson/${id}/check-saved`, {
+                method: 'GET',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(res => res.json()).then(data => {
+                if (data.saved) {
+                    btn.dataset.saved = 'true';
+                    btn.innerHTML = '<svg width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-secondary-blue"><path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>';
+                }
+            }).catch(e => console.error(e));
+        });
+        @endauth
+    };
+
     function initializeRelatedSaveButtons() {
+        if (window.relatedSaveDelegationBound) {
+            window.refreshRelatedSaveButtons();
+            return;
+        }
+        window.relatedSaveDelegationBound = true;
+
         document.addEventListener('click', async function (e) {
             const saveBtn = e.target.closest('.action-icon-btn.save-btn');
             if (!saveBtn) return;
@@ -8396,22 +8804,7 @@
             }
         });
 
-        @auth
-        // On load, fetch status of all visible save buttons attached to related videos
-        document.querySelectorAll('.action-icon-btn.save-btn').forEach(btn => {
-            const id = btn.dataset.lessonId;
-            if (!id) return;
-            fetch(`/dashboard/lesson/${id}/check-saved`, {
-                method: 'GET',
-                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
-            }).then(res => res.json()).then(data => {
-                if (data.saved) {
-                    btn.dataset.saved = 'true';
-                    btn.innerHTML = '<svg width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-secondary-blue"><path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>';
-                }
-            }).catch(e => console.error(e));
-        });
-        @endauth
+        window.refreshRelatedSaveButtons();
     }
 
     // Enhanced search functionality
@@ -8591,11 +8984,12 @@
             this.dbName = 'DigiLearnNotes';
             this.version = 1;
             this.db = null;
-            this.lessonId = '{{ $lesson["id"] ?? "" }}';
+            this.lessonId = String(window.currentLessonContext?.id || '');
             this.userId = '{{ auth()->id() }}';
             this.syncInterval = null;
             this.isOnline = navigator.onLine;
             this.pendingSyncs = new Set();
+            window.activeNotesManager = this;
         }
 
         async init() {
@@ -8911,15 +9305,13 @@
     function initializeVideoProgressTracking(dynamicVideoElement = null) {
         console.log('=== Starting Video Progress Tracking Initialization ===');
 
-        // Get lesson data from page - INCLUDING DURATION
-        const lessonId = @json($lesson["id"] ?? "");
-        const lessonTitle = @json($lesson["title"] ?? "Unknown");
-        const lessonSubject = @json($lesson["subject"] ?? "General");
-        const lessonLevel = @json($lesson["level"] ?? "unknown");
-        const lessonLevelGroup = @json($lesson["level_group"] ?? "primary-lower");
-
-        // CRITICAL: Get actual duration from backend
-        const totalDuration = parseInt('{{ $lesson["total_duration"] ?? 300 }}') || 300;
+        const ctx = window.currentLessonContext || {};
+        const lessonId = ctx.id || '';
+        const lessonTitle = ctx.title || 'Unknown';
+        const lessonSubject = ctx.subject || 'General';
+        const lessonLevel = ctx.level || 'unknown';
+        const lessonLevelGroup = ctx.levelGroup || 'primary-lower';
+        const totalDuration = parseInt(ctx.totalDuration, 10) || 300;
 
         console.log('Lesson Data with Duration:', {
             lessonId,
@@ -9053,30 +9445,26 @@
                 // It will be called only when video actually starts playing
             }
 
-            // Track page visibility
-            document.addEventListener('visibilitychange', () => {
-                console.log('Page visibility changed:', {
-                    hidden: document.hidden,
-                    isPlaying: this.isPlaying
-                });
-
+            // Track page visibility (bound so destroy() removes it on lesson switch)
+            this.boundVisibilityHandler = () => {
                 if (document.hidden) {
                     this.pauseTracking();
                 } else if (this.isPlaying) {
                     this.resumeTracking();
                 }
-            });
+            };
+            document.addEventListener('visibilitychange', this.boundVisibilityHandler);
 
             // Report progress reliably before unload / pagehide
-            const flushUnloadProgress = () => {
+            this.boundUnloadHandler = () => {
                 if (this.hasSentUnloadProgress) return;
                 if (this.watchTime >= 1) {
                     this.hasSentUnloadProgress = true;
                     this.reportProgress(true, true);
                 }
             };
-            window.addEventListener('pagehide', flushUnloadProgress);
-            window.addEventListener('beforeunload', flushUnloadProgress);
+            window.addEventListener('pagehide', this.boundUnloadHandler);
+            window.addEventListener('beforeunload', this.boundUnloadHandler);
 
             console.log('VideoProgressTracker initialization complete');
         }
@@ -9575,6 +9963,7 @@
 
         destroy() {
             this.pauseTracking();
+            this.isPlaying = false;
             if (this.progressInterval) {
                 clearInterval(this.progressInterval);
                 this.progressInterval = null;
@@ -9583,7 +9972,25 @@
                 clearInterval(this.youtubeInterval);
                 this.youtubeInterval = null;
             }
-            if (this.watchTime >= 1) {
+            if (this.boundVisibilityHandler) {
+                document.removeEventListener('visibilitychange', this.boundVisibilityHandler);
+                this.boundVisibilityHandler = null;
+            }
+            if (this.boundUnloadHandler) {
+                window.removeEventListener('pagehide', this.boundUnloadHandler);
+                window.removeEventListener('beforeunload', this.boundUnloadHandler);
+                this.boundUnloadHandler = null;
+            }
+            if (this.youtubePlayer && typeof this.youtubePlayer.destroy === 'function') {
+                try { this.youtubePlayer.destroy(); } catch (e) {}
+                this.youtubePlayer = null;
+            }
+            if (this.vimeoPlayer && typeof this.vimeoPlayer.destroy === 'function') {
+                try { this.vimeoPlayer.destroy(); } catch (e) {}
+                this.vimeoPlayer = null;
+            }
+            if (!this.hasSentUnloadProgress && this.watchTime >= 1) {
+                this.hasSentUnloadProgress = true;
                 this.reportProgress(true, true);
             }
         }
@@ -9637,22 +10044,11 @@
             });
         }
 
-        const currentLessonId = "{{ $lesson['id'] ?? '' }}";
+        const currentLessonId = window.currentLessonContext?.id || '';
         if (currentLessonId) {
             // Silent view tracking
             trackLessonAnalytics(currentLessonId, 'view');
         }
-
-        // Click tracking for related lessons
-        document.querySelectorAll('.related-video-item').forEach(item => {
-            item.addEventListener('click', function (e) {
-                if (e.target.closest('.action-icon-btn')) return;
-                const relatedId = this.dataset.videoId;
-                if (relatedId) {
-                    trackLessonAnalytics(relatedId, 'click', { source: 'related_sidebar' });
-                }
-            });
-        });
 
         console.log('DOM Content Loaded - initializing video progress tracking');
         initializeVideoProgressTracking();

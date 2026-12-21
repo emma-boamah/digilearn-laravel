@@ -1346,16 +1346,185 @@ class DashboardController extends Controller
             'request_params' => $request->all()
         ]);
 
+        $context = $this->resolveLessonContext($lessonId, $selectedLevelGroup, $user);
+
+        if ($context['status'] === 'not_found') {
+            return redirect()->route('dashboard.digilearn')
+                ->withErrors(['lesson' => 'Lesson not found.']);
+        }
+
+        if ($context['status'] === 'restricted') {
+            return redirect()->route('pricing')
+                ->with('warning', 'Please upgrade your subscription to access this lesson.');
+        }
+
+        $lesson = $context['lesson'];
+        $selectedLevelGroup = $context['selectedLevelGroup'];
+        $relatedLessons = $context['relatedLessons'];
+        $note = $context['note'];
+
+        return view('dashboard.lesson-view', compact('lesson', 'selectedLevelGroup', 'relatedLessons', 'note'));
+    }
+
+    /**
+     * Return full lesson payload as JSON for seamless in-page lesson switching.
+     */
+    public function getLessonDetails($lessonId, Request $request)
+    {
+        $user = Auth::user();
+        $selectedLevelGroup = $user?->current_level_group ?? session('selected_level_group');
+
+        if (!$selectedLevelGroup && $lessonId) {
+            $targetVideo = Video::find($lessonId);
+            if ($targetVideo && $targetVideo->grade_level) {
+                $matchingLevel = \App\Models\Level::where('title', $targetVideo->grade_level)->first();
+                if ($matchingLevel && $matchingLevel->levelGroup) {
+                    $selectedLevelGroup = $matchingLevel->levelGroup->slug;
+                    session(['selected_level_group' => $selectedLevelGroup]);
+                }
+            }
+        }
+
+        if (!$selectedLevelGroup) {
+            return response()->json([
+                'success' => false,
+                'error' => 'level_required',
+                'message' => 'Please select your grade level first.',
+                'redirect_url' => route('dashboard.level-selection'),
+            ], 422);
+        }
+
+        $context = $this->resolveLessonContext($lessonId, $selectedLevelGroup, $user);
+
+        if ($context['status'] === 'not_found') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Lesson not found.',
+            ], 404);
+        }
+
+        if ($context['status'] === 'restricted') {
+            return response()->json([
+                'success' => false,
+                'restricted' => true,
+                'message' => 'Please upgrade your subscription to access this lesson.',
+                'pricing_url' => route('pricing'),
+            ], 403);
+        }
+
+        $lesson = $context['lesson'];
+        $video = $context['video'];
+        $selectedLevelGroup = $context['selectedLevelGroup'];
+        $relatedLessons = $context['relatedLessons'];
+        $note = $context['note'];
+
+        $encodedId = UrlObfuscator::encode($lesson['id']);
+        $encodedQuizId = $lesson['encoded_quiz_id']
+            ?? (!empty($lesson['quiz_id']) ? UrlObfuscator::encode($lesson['quiz_id']) : null);
+
+        // Determine document availability directly from loaded video relationship
+        $hasPdf = false;
+        $hasPpt = false;
+        if ($video) {
+            $video->loadMissing('documents');
+            foreach ($video->documents as $doc) {
+                $ext = strtolower(pathinfo((string) $doc->file_path, PATHINFO_EXTENSION));
+                $docType = $ext === 'pdf' ? 'pdf' : (in_array($ext, ['ppt', 'pptx'], true) ? 'ppt' : ($doc->file_type === 'pdf' ? 'pdf' : 'ppt'));
+                if ($docType === 'pdf') {
+                    $hasPdf = true;
+                } elseif ($docType === 'ppt') {
+                    $hasPpt = true;
+                }
+            }
+        }
+
+        $commentsPayload = $video
+            ? $this->formatCommentsPayload($video, Auth::id())
+            : ['comments' => [], 'total_count' => 0];
+
+        $relatedHtml = '';
+        if (count($relatedLessons) > 0) {
+            foreach ($relatedLessons as $relatedLesson) {
+                $relatedHtml .= view('dashboard.partials.related-lesson-card', [
+                    'lesson' => $relatedLesson,
+                    'selectedLevelGroup' => $selectedLevelGroup,
+                ])->render();
+            }
+        }
+
+        $badgeLevelDisplay = '';
+        if (!empty($lesson['level_display'])) {
+            $badgeLevelDisplay = $lesson['level_display'];
+        } elseif (!empty($selectedLevelGroup)) {
+            $badgeLevelDisplay = ucwords(str_replace('-', ' ', (string) $selectedLevelGroup));
+        }
+
+        return response()->json([
+            'success' => true,
+            'url' => route('dashboard.lesson.view', ['lessonId' => $encodedId]),
+            'selected_level_group' => $selectedLevelGroup,
+            'lesson' => [
+                'id' => $lesson['id'],
+                'encoded_id' => $encodedId,
+                'title' => $lesson['title'] ?? 'Lesson',
+                'slug' => Str::slug($lesson['title'] ?? 'notes'),
+                'description' => $lesson['description'] ?? '',
+                'duration' => $lesson['duration'] ?? '',
+                'total_duration' => $lesson['total_duration'] ?? 300,
+                'duration_seconds' => $lesson['duration_seconds'] ?? 300,
+                'video_url' => $lesson['video_url'] ?? '',
+                'thumbnail' => $lesson['thumbnail'] ?? '',
+                'instructor' => $lesson['instructor'] ?? 'Unknown',
+                'subject' => $lesson['subject'] ?? 'General',
+                'year' => $lesson['year'] ?? date('Y'),
+                'level' => $lesson['level'] ?? '',
+                'level_display' => $lesson['level_display'] ?? '',
+                'badge_level_display' => $badgeLevelDisplay,
+                'level_group' => $lesson['level_group'] ?? $selectedLevelGroup,
+                'video_source' => $lesson['video_source'] ?? 'local',
+                'vimeo_id' => $lesson['vimeo_id'] ?? '',
+                'external_video_id' => $lesson['external_video_id'] ?? '',
+                'mux_playback_id' => $lesson['mux_playback_id'] ?? '',
+                'is_agent_generated' => !empty($lesson['is_agent_generated']),
+                'has_quiz' => !empty($lesson['has_quiz']),
+                'quiz_id' => $lesson['quiz_id'] ?? null,
+                'encoded_quiz_id' => $encodedQuizId,
+                'quiz_url' => !empty($lesson['has_quiz']) && $encodedQuizId
+                    ? route('quiz.instructions', ['quizId' => $encodedQuizId])
+                    : route('quiz.index'),
+            ],
+            'documents' => [
+                'has_pdf' => $hasPdf,
+                'has_ppt' => $hasPpt,
+                'pdf_url' => route('dashboard.lesson.document', ['lessonId' => $encodedId, 'type' => 'pdf']),
+                'ppt_url' => route('dashboard.lesson.document', ['lessonId' => $encodedId, 'type' => 'ppt']),
+            ],
+            'note' => $note ? [
+                'id' => $note->id,
+                'title' => $note->title,
+                'content' => $note->content,
+                'updated_at' => $note->formatted_updated_at,
+            ] : null,
+            'is_saved' => Auth::id() ? SavedLesson::isSaved(Auth::id(), $lesson['id']) : false,
+            'comments' => $commentsPayload['comments'],
+            'comments_total' => $commentsPayload['total_count'],
+            'related_lessons_html' => $relatedHtml,
+        ]);
+    }
+
+    /**
+     * Resolve lesson payload, access permission, related lessons, and user note for viewLesson & getLessonDetails.
+     */
+    private function resolveLessonContext($lessonId, string $selectedLevelGroup, $user): array
+    {
         // University: search across all course lessons
         if ($selectedLevelGroup === 'university') {
             $allLessons = [];
-            // Build a flat list of all university lessons by iterating known programs
             foreach (['computer-science', 'business-administration'] as $programKey) {
                 $courses = $this->getCoursesForProgram($programKey);
                 foreach ($courses as $course) {
                     $courseLessons = $this->getLessonsForCourse($course['id']);
                     foreach ($courseLessons as $ul) {
-                        // Attach helpful metadata to lesson (subject, instructor, year, level_display)
                         $ul['subject'] = $course['name'] ?? ($course['code'] ?? '');
                         $ul['instructor'] = $course['instructor'] ?? ($ul['instructor'] ?? '');
                         $video = Video::find($ul['video_id']);
@@ -1374,10 +1543,9 @@ class DashboardController extends Controller
                 }
             }
 
-            // Fallback for AI-generated/standalone videos at University level
             if (!$lesson) {
                 $video = Video::find($lessonId);
-                if ($video && (str_contains(strtoupper($video->grade_level), 'UNI') || $video->is_agent_generated)) {
+                if ($video && (str_contains(strtoupper((string) $video->grade_level), 'UNI') || $video->is_agent_generated)) {
                     $lesson = [
                         'id' => $video->id,
                         'video_id' => $video->id,
@@ -1390,48 +1558,39 @@ class DashboardController extends Controller
                         'subject' => $video->subject ? $video->subject->name : 'University Studies',
                         'year' => $video->created_at->format('Y'),
                         'level' => $this->convertLevelFormatBack($video->grade_level),
+                        'level_display' => $video->grade_level,
                         'video_source' => $video->video_source,
-                        'is_agent_generated' => $video->is_agent_generated,
+                        'vimeo_id' => $video->vimeo_id,
+                        'external_video_id' => $video->external_video_id,
+                        'mux_playback_id' => $video->mux_playback_id,
+                        'is_agent_generated' => (bool) $video->is_agent_generated,
                         'has_quiz' => $video->quiz ? true : false,
                         'quiz_id' => $video->quiz ? $video->quiz->id : null,
+                        'encoded_quiz_id' => $video->quiz ? UrlObfuscator::encode($video->quiz->id) : null,
                     ];
                 }
             }
 
             if (!$lesson) {
-                return redirect()->route('dashboard.digilearn')
-                    ->withErrors(['lesson' => 'Lesson not found.']);
+                return ['status' => 'not_found'];
             }
 
-            // CRITICAL: Get actual video duration from database
-            $videoDuration = null;
-            if (isset($lesson['id'])) {
-                $video = Video::find($lesson['id']);
-                if ($video) {
-                    // Try to get actual duration from video source
-                    $videoDuration = $video->getDuration();
-
-                    Log::info('Video duration retrieved', [
-                        'video_id' => $lesson['id'],
-                        'duration' => $videoDuration,
-                        'video_source' => $video->video_source
-                    ]);
-                }
-            }
-            // Add duration to lesson array
-            $lesson['total_duration'] = $videoDuration ?: 300; // Fallback to 300 if not found
+            $video = isset($lesson['id']) ? Video::with(['documents', 'quiz'])->find($lesson['id']) : null;
+            $videoDuration = $video ? $video->getDuration() : null;
+            $lesson['total_duration'] = $videoDuration ?: 300;
             $lesson['duration_seconds'] = $videoDuration ?: 300;
             $lesson['level_group'] = $this->getLevelGroup($lesson['level'] ?? 'primary-lower');
 
-            Log::info('University lesson prepared for view', [
-                'lesson_id' => $lessonId,
-                'total_duration' => $lesson['total_duration'] ?? 0,
-                'video_source' => $lesson['video_source'] ?? 'unknown'
-            ]);
+            if (!$this->hasLessonAccess($user, $lesson)) {
+                return ['status' => 'restricted'];
+            }
 
-            // Related lessons from same course if possible
+            if ($video) {
+                $video->increment('views');
+            }
+
             $relatedLessons = array_values(array_filter($allLessons, function ($l) use ($lessonId) {
-                return $l['id'] !== $lessonId;
+                return $l['id'] != $lessonId;
             }));
             $relatedLessons = array_slice($relatedLessons, 0, 8);
             $relatedLessons = $this->subscriptionPreviewService->processRelatedLessons($relatedLessons, $user);
@@ -1446,46 +1605,38 @@ class DashboardController extends Controller
                 'timestamp' => Carbon::now()->toISOString()
             ]);
 
-            // Fetch user notes for the lesson
             $note = Auth::id() ? UserNote::forUserAndVideo(Auth::id(), $lesson['id'])->first() : null;
 
-            return view('dashboard.lesson-view', compact('lesson', 'selectedLevelGroup', 'relatedLessons', 'note'));
+            return [
+                'status' => 'ok',
+                'lesson' => $lesson,
+                'video' => $video,
+                'selectedLevelGroup' => $selectedLevelGroup,
+                'relatedLessons' => $relatedLessons,
+                'note' => $note,
+            ];
         }
 
-
-        // Get all lessons from the level group (non-university)
+        // Non-university path
         Log::info('Lesson View Debug - Non-University Path', [
             'lesson_id' => $lessonId,
             'selected_level_group' => $selectedLevelGroup
         ]);
 
         $allLessons = $this->getLessonsForLevelGroup($selectedLevelGroup);
-        Log::info('Lesson View Debug - Level Group Lessons', [
-            'level_group' => $selectedLevelGroup,
-            'total_lessons' => count($allLessons),
-            'lesson_ids' => array_column($allLessons, 'id')
-        ]);
-
         $lesson = null;
         foreach ($allLessons as $l) {
             if ($l['id'] == $lessonId) {
                 $lesson = $l;
-                Log::info('Lesson View Debug - Lesson Found in Level Group', [
-                    'lesson_id' => $lessonId,
-                    'lesson_data' => $l
-                ]);
                 break;
             }
         }
 
         if (!$lesson) {
-            // Fallback: Check if lesson exists globally (for cross-level access)
             $video = Video::find($lessonId);
 
             if ($video) {
                 $levelSlug = $this->convertLevelFormatBack($video->grade_level);
-
-                // Switch context to this lesson's group
                 $selectedLevelGroup = $this->getLevelGroup($levelSlug);
 
                 if ($video->is_agent_generated) {
@@ -1513,21 +1664,13 @@ class DashboardController extends Controller
                         'is_agent_generated' => true,
                         'has_quiz' => $video->quiz ? true : false,
                         'quiz_id' => $video->quiz ? $video->quiz->id : null,
+                        'encoded_quiz_id' => $video->quiz ? UrlObfuscator::encode($video->quiz->id) : null,
                     ];
-                    Log::info('Agent-generated lesson resolved via fallback', [
-                        'lesson_id' => $lessonId,
-                        'group' => $selectedLevelGroup
-                    ]);
                 } else {
-                    // Fetch lesson details from its specific level
                     $levelLessons = $this->getLessonsForLevel($levelSlug);
                     foreach ($levelLessons as $l) {
                         if ($l['id'] == $lessonId) {
                             $lesson = $l;
-                            Log::info('Lesson found in different level group', [
-                                'lesson_id' => $lessonId,
-                                'new_group' => $selectedLevelGroup
-                            ]);
                             break;
                         }
                     }
@@ -1541,51 +1684,23 @@ class DashboardController extends Controller
                 'level_group' => $selectedLevelGroup,
                 'total_lessons_searched' => count($allLessons)
             ]);
-            return redirect()->route('dashboard.digilearn')
-                ->withErrors(['lesson' => 'Lesson not found.']);
+            return ['status' => 'not_found'];
         }
 
-        // CRITICAL: Get actual video duration from database
-        $videoDuration = null;
-        if (isset($lesson['id'])) {
-            $video = Video::find($lesson['id']);
-            if ($video) {
-                // Try to get actual duration from video source
-                $videoDuration = $video->getDuration();
-
-                Log::info('Video duration retrieved', [
-                    'video_id' => $lesson['id'],
-                    'duration' => $videoDuration,
-                    'video_source' => $video->video_source
-                ]);
-            }
-        }
-        // Add duration to lesson array
-        $lesson['total_duration'] = $videoDuration ?: 300; // Fallback to 300 if not found
+        $video = isset($lesson['id']) ? Video::with(['documents', 'quiz'])->find($lesson['id']) : null;
+        $videoDuration = $video ? $video->getDuration() : null;
+        $lesson['total_duration'] = $videoDuration ?: 300;
         $lesson['duration_seconds'] = $videoDuration ?: 300;
         $lesson['level_group'] = $this->getLevelGroup($lesson['level'] ?? 'primary-lower');
 
-        Log::info('Non-university lesson prepared for view', [
-            'lesson_id' => $lessonId,
-            'total_duration' => $lesson['total_duration'] ?? 0,
-            'video_source' => $lesson['video_source'] ?? 'unknown'
-        ]);
-
-        // Check if user has access to this specific lesson
         if (!$this->hasLessonAccess($user, $lesson)) {
-            return redirect()->route('pricing')
-                ->with('warning', 'Please upgrade your subscription to access this lesson.');
+            return ['status' => 'restricted'];
         }
 
-        // Increment video views
-        if (isset($lesson['video_id'])) {
-            $video = Video::find($lesson['video_id']);
-            if ($video) {
-                $video->increment('views');
-            }
+        if ($video) {
+            $video->increment('views');
         }
 
-        // NEW: Enhanced related lessons with intelligent filtering
         $relatedLessons = $this->relatedLessonsService->getRelatedLessons(
             $lesson,
             $user,
@@ -1596,7 +1711,6 @@ class DashboardController extends Controller
         );
         $relatedLessons = $this->subscriptionPreviewService->processRelatedLessons($relatedLessons, $user);
 
-        // Fetch user notes for the lesson
         $note = Auth::id() ? UserNote::forUserAndVideo(Auth::id(), $lesson['id'])->first() : null;
 
         Log::channel('security')->info('lesson_viewed', [
@@ -1609,7 +1723,14 @@ class DashboardController extends Controller
             'timestamp' => Carbon::now()->toISOString()
         ]);
 
-        return view('dashboard.lesson-view', compact('lesson', 'selectedLevelGroup', 'relatedLessons', 'note'));
+        return [
+            'status' => 'ok',
+            'lesson' => $lesson,
+            'video' => $video,
+            'selectedLevelGroup' => $selectedLevelGroup,
+            'relatedLessons' => $relatedLessons,
+            'note' => $note,
+        ];
     }
 
     /**
@@ -1632,35 +1753,12 @@ class DashboardController extends Controller
             $gradeLevel = $this->convertLevelFormat($lesson['level']);
         }
 
-        // If we still don't have a grade level but we have an ID, we need to fetch the lesson to check its true level
+        // If we still don't have a grade level but we have an ID, check the video's grade_level directly first
         if (!$gradeLevel && isset($lesson['id'])) {
             $decodedId = UrlObfuscator::decode($lesson['id']) ?? $lesson['id'];
             $video = Video::find($decodedId);
-            if ($video) {
-                // Determine grade level based on the video's properties (adjust to your model's actual fields if different)
-                // We'll search for the relevant level group/grade level using the findVideoByLessonId equivalent logic if needed,
-                // but videos usually belong to a category or have some attached metadata.
-                // Assuming it has a $video->level or similar if it's a direct Video model.
-                // For safety, let's keep the default fallback if no explicit grade level can be derived.
-
-                // Let's try to find it in the level groups to get its proper level
-                $foundGradeLevel = null;
-                $levelGroups = $this->getLevelGroups();
-                foreach ($levelGroups as $group) {
-                    $levels = $group['levels'] ?? $group['years'] ?? [];
-                    foreach ($levels as $levelData) {
-                        $levelLessons = $this->getLessonsForLevel($levelData['id']);
-                        foreach ($levelLessons as $l) {
-                            if ($l['id'] == $lesson['id'] || $l['video_id'] == $video->id) {
-                                $foundGradeLevel = $this->convertLevelFormat($l['level'] ?? $levelData['id']);
-                                break 3;
-                            }
-                        }
-                    }
-                }
-                if ($foundGradeLevel) {
-                    $gradeLevel = $foundGradeLevel;
-                }
+            if ($video && !empty($video->grade_level)) {
+                $gradeLevel = $video->grade_level;
             }
         }
 
@@ -1779,50 +1877,12 @@ class DashboardController extends Controller
         }
 
         try {
-            $comments = Comment::forVideo($video->id)->get();
-
-            $userId = Auth::id();
-            $formattedComments = $comments->map(function ($comment) use ($userId) {
-                return [
-                    'id' => $comment->id,
-                    'content' => $comment->content,
-                    'is_edited' => (bool) $comment->is_edited,
-                    'user' => [
-                        'id' => $comment->user->id,
-                        'name' => $comment->user->name,
-                        'avatar' => $comment->user->avatar_url,
-                        'initials' => $comment->user->initials,
-                    ],
-                    'time_ago' => $comment->time_ago,
-                    'likes_count' => $comment->likes_count,
-                    'dislikes_count' => $comment->dislikes_count,
-                    'user_action' => $this->getUserActionOnComment($comment->id, $userId),
-                    'replies' => $comment->replies->map(function ($reply) use ($userId) {
-                        return [
-                            'id' => $reply->id,
-                            'content' => $reply->content,
-                            'is_edited' => (bool) $reply->is_edited,
-                            'user' => [
-                                'id' => $reply->user->id,
-                                'name' => $reply->user->name,
-                                'avatar' => $reply->user->avatar_url,
-                                'initials' => $reply->user->initials,
-                            ],
-                            'time_ago' => $reply->time_ago,
-                            'likes_count' => $reply->likes_count,
-                            'dislikes_count' => $reply->dislikes_count,
-                            'user_action' => $this->getUserActionOnComment($reply->id, $userId),
-                        ];
-                    }),
-                ];
-            });
+            $payload = $this->formatCommentsPayload($video, Auth::id());
 
             return response()->json([
                 'success' => true,
-                'comments' => $formattedComments,
-                'total_count' => $comments->count() + $comments->sum(function ($comment) {
-                    return $comment->replies->count();
-                })
+                'comments' => $payload['comments'],
+                'total_count' => $payload['total_count'],
             ]);
         } catch (\Exception $e) {
             Log::error('get_comments_error', [
@@ -1832,6 +1892,62 @@ class DashboardController extends Controller
 
             return response()->json(['success' => false, 'message' => 'Failed to load comments'], 500);
         }
+    }
+
+    /**
+     * Format approved comments and nested replies for JSON responses.
+     */
+    private function formatCommentsPayload(Video $video, ?int $userId): array
+    {
+        $comments = Comment::forVideo($video->id)->approved()->get();
+
+        $formattedComments = $comments->map(function ($comment) use ($userId) {
+            $commentUser = $comment->user;
+
+            return [
+                'id' => $comment->id,
+                'content' => $comment->content,
+                'is_edited' => (bool) $comment->is_edited,
+                'user' => [
+                    'id' => $commentUser?->id,
+                    'name' => $commentUser?->name ?? 'Deleted User',
+                    'avatar' => $commentUser?->avatar_url ?? '',
+                    'avatar_url' => $commentUser?->avatar_url ?? '',
+                    'initials' => $commentUser?->initials ?? 'U',
+                ],
+                'time_ago' => $comment->time_ago,
+                'likes_count' => $comment->likes_count,
+                'dislikes_count' => $comment->dislikes_count,
+                'user_action' => $this->getUserActionOnComment($comment->id, $userId),
+                'replies' => $comment->replies->map(function ($reply) use ($userId) {
+                    $replyUser = $reply->user;
+
+                    return [
+                        'id' => $reply->id,
+                        'content' => $reply->content,
+                        'is_edited' => (bool) $reply->is_edited,
+                        'user' => [
+                            'id' => $replyUser?->id,
+                            'name' => $replyUser?->name ?? 'Deleted User',
+                            'avatar' => $replyUser?->avatar_url ?? '',
+                            'avatar_url' => $replyUser?->avatar_url ?? '',
+                            'initials' => $replyUser?->initials ?? 'U',
+                        ],
+                        'time_ago' => $reply->time_ago,
+                        'likes_count' => $reply->likes_count,
+                        'dislikes_count' => $reply->dislikes_count,
+                        'user_action' => $this->getUserActionOnComment($reply->id, $userId),
+                    ];
+                })->values(),
+            ];
+        })->values();
+
+        return [
+            'comments' => $formattedComments,
+            'total_count' => $comments->count() + $comments->sum(function ($comment) {
+                return $comment->replies->count();
+            }),
+        ];
     }
 
     /**
@@ -2013,10 +2129,18 @@ class DashboardController extends Controller
      */
     private function findVideoByLessonId($lessonId)
     {
-        // For university lessons, search through all courses
+        $decodedId = UrlObfuscator::decode($lessonId) ?? $lessonId;
+
+        if (is_numeric($decodedId)) {
+            $directVideo = Video::approved()->find((int) $decodedId);
+            if ($directVideo) {
+                return $directVideo;
+            }
+        }
+
+        // Fallback for non-numeric/university course-mapped lesson identifiers
         $selectedLevelGroup = Auth::user()?->current_level_group ?? session('selected_level_group');
         if ($selectedLevelGroup === 'university') {
-            // Search through university courses to find the lesson and get its video_id
             $allCourses = [];
             foreach (['computer-science', 'business-administration'] as $programKey) {
                 $courses = $this->getCoursesForProgram($programKey);
@@ -2026,34 +2150,11 @@ class DashboardController extends Controller
             foreach ($allCourses as $course) {
                 $courseLessons = $this->getLessonsForCourse($course['id']);
                 foreach ($courseLessons as $lesson) {
-                    if ($lesson['id'] == $lessonId) {
+                    if ($lesson['id'] == $decodedId) {
                         return Video::find($lesson['video_id']);
                     }
                 }
             }
-        }
-
-        // For regular lessons, search through all level groups
-        $allLessons = [];
-        $levelGroups = $this->getLevelGroups();
-
-        foreach ($levelGroups as $groupId => $group) {
-            $levels = $group['levels'] ?? $group['years'] ?? [];
-            foreach ($levels as $levelData) {
-                $levelLessons = $this->getLessonsForLevel($levelData['id']);
-                $allLessons = array_merge($allLessons, $levelLessons);
-            }
-        }
-
-        foreach ($allLessons as $lesson) {
-            if ($lesson['id'] == $lessonId) {
-                // Use the video_id from the lesson data
-                return Video::find($lesson['video_id']);
-            }
-        }
-
-        if (is_numeric($lessonId)) {
-            return Video::approved()->find((int) $lessonId);
         }
 
         return null;

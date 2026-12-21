@@ -1907,7 +1907,7 @@
                             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400" id="externalUrlIcon">
                                 <i class="fas fa-link text-base"></i>
                             </div>
-                            <input type="url" id="external_video_url"
+                            <input type="text" id="external_video_url"
                                 placeholder="https://..."
                                 class="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium transition-all">
                         </div>
@@ -3703,6 +3703,9 @@
                 uploadData = {
                     video: null,
                     thumbnail: null,
+                    video_source: 'local',
+                    external_video_url: '',
+                    upload_destination: 'local',
                     category_ids: [],
                     documents: [],
                     quiz: {
@@ -3875,6 +3878,7 @@
                         }
 
                         if (draftData.video_source) {
+                            uploadData.video_source = draftData.video_source;
                             const sourceRadio = document.querySelector(`input[name="video_source"][value="${draftData.video_source}"]`);
                             if (sourceRadio) {
                                 sourceRadio.checked = true;
@@ -3883,6 +3887,7 @@
                         }
 
                         if (draftData.external_video_url) {
+                            uploadData.external_video_url = draftData.external_video_url;
                             const externalUrlInput = document.getElementById('external_video_url');
                             if (externalUrlInput) externalUrlInput.value = draftData.external_video_url;
                         }
@@ -3990,35 +3995,46 @@
                             return false;
                         }
 
-                        // Video is now optional, but if a URL is provided, it must be valid
+                        // Sync live DOM video_source & external URL before validating
+                        const checkedVideoSource = document.querySelector('input[name="video_source"]:checked');
+                        if (checkedVideoSource) {
+                            uploadData.video_source = checkedVideoSource.value;
+                        }
+                        const externalVideoUrlInput = document.getElementById('external_video_url');
+                        if (externalVideoUrlInput) {
+                            uploadData.external_video_url = externalVideoUrlInput.value.trim();
+                        }
+
                         if (uploadData.video_source === 'vimeo') {
                             const vimeoMethod = document.querySelector('input[name="vimeo_method"]:checked');
                             if (vimeoMethod && vimeoMethod.value === 'url') {
-                                const externalVideoUrl = document.getElementById('external_video_url');
-                                const externalUrl = externalVideoUrl ? externalVideoUrl.value.trim() : '';
-
+                                const externalUrl = uploadData.external_video_url || '';
                                 if (externalUrl) {
                                     try {
                                         new URL(externalUrl);
-                                        uploadData.external_video_url = externalUrl;
                                     } catch {
-                                        alert('Please enter a valid URL.');
+                                        alert('Please enter a valid Vimeo URL.');
                                         return false;
                                     }
                                 }
                             }
                         } else if (uploadData.video_source === 'youtube') {
-                            const externalVideoUrl = document.getElementById('external_video_url');
-                            const externalUrl = externalVideoUrl ? externalVideoUrl.value.trim() : '';
-
-                            if (externalUrl) {
-                                try {
-                                    new URL(externalUrl);
-                                    uploadData.external_video_url = externalUrl;
-                                } catch {
-                                    alert('Please enter a valid URL.');
-                                    return false;
-                                }
+                            const externalUrl = uploadData.external_video_url || '';
+                            if (!externalUrl) {
+                                alert('Please paste a YouTube video URL.');
+                                return false;
+                            }
+                            try {
+                                new URL(externalUrl);
+                            } catch {
+                                alert('Please enter a valid YouTube URL.');
+                                return false;
+                            }
+                        } else if (uploadData.video_source === 'mux') {
+                            const externalUrl = uploadData.external_video_url || '';
+                            if (!externalUrl) {
+                                alert('Please enter a Mux stream URL or Playback ID.');
+                                return false;
                             }
                         }
 
@@ -5298,6 +5314,7 @@
             // Video source selection handler
             function initializeVideoSourceSelection() {
                 const sourceRadios = document.querySelectorAll('input[name="video_source"]');
+                const externalVideoUrl = document.getElementById('external_video_url');
 
                 sourceRadios.forEach(radio => {
                     radio.addEventListener('change', (e) => {
@@ -5306,6 +5323,18 @@
                         toggleVideoSourceSections(selectedSource);
                     });
                 });
+
+                if (externalVideoUrl) {
+                    externalVideoUrl.addEventListener('input', () => {
+                        uploadData.external_video_url = externalVideoUrl.value.trim();
+                    });
+                }
+
+                // Sync initial checked source on load
+                const checked = document.querySelector('input[name="video_source"]:checked');
+                if (checked) {
+                    uploadData.video_source = checked.value;
+                }
             }
 
             function toggleVideoSourceSections(source) {
@@ -5429,18 +5458,48 @@
                 // Store status so uploadQuiz can use it
                 window._quizUploadStatus = status;
                 try {
-                    // Video is now optional, so we'll just handle it by the backend
+                    // Always sync live DOM source and URL before building payload (handles Skip/draft restore cleanly)
+                    const checkedSourceRadio = document.querySelector('input[name="video_source"]:checked');
+                    if (checkedSourceRadio) {
+                        uploadData.video_source = checkedSourceRadio.value;
+                    }
+                    const externalUrlEl = document.getElementById('external_video_url');
+                    if (externalUrlEl) {
+                        uploadData.external_video_url = externalUrlEl.value.trim();
+                    }
 
-                    // If a URL was provided but is empty, that's fine too now
-                    switch (uploadData.video_source) {
-                        case 'youtube':
-                        case 'mux':
-                        case 'vimeo':
-                            // Basic cleanup for empty strings if needed
-                            if (uploadData.external_video_url && uploadData.external_video_url.trim() === '') {
-                                uploadData.external_video_url = null;
-                            }
-                            break;
+                    if (uploadData.video_source === 'youtube' || uploadData.video_source === 'mux') {
+                        if (!uploadData.external_video_url) {
+                            alert(uploadData.video_source === 'mux' ? 'Please enter a Mux stream URL or Playback ID.' : 'Please paste a YouTube video URL.');
+                            navigateStep(1);
+                            externalUrlEl?.focus();
+                            return;
+                        }
+                        uploadData.upload_destination = uploadData.video_source;
+                    } else if (uploadData.video_source === 'vimeo') {
+                        const vimeoMethod = document.querySelector('input[name="vimeo_method"]:checked')?.value || 'url';
+                        uploadData.upload_destination = 'vimeo';
+                        if (vimeoMethod === 'url' && !uploadData.external_video_url) {
+                            alert('Please paste a Vimeo video URL.');
+                            navigateStep(1);
+                            externalUrlEl?.focus();
+                            return;
+                        }
+                        if (vimeoMethod === 'file' && !uploadData.video) {
+                            alert('Please select a video file for Vimeo upload.');
+                            navigateStep(1);
+                            return;
+                        }
+                    } else if (uploadData.video_source === 'local') {
+                        uploadData.upload_destination = 'local';
+                        if (!uploadData.video) {
+                            alert('Please select a video file to upload, or choose YouTube / Vimeo / No Video.');
+                            navigateStep(1);
+                            return;
+                        }
+                    } else if (uploadData.video_source === 'none') {
+                        uploadData.upload_destination = 'none';
+                        uploadData.external_video_url = '';
                     }
 
                     // Get form elements - try multiple selectors to be sure

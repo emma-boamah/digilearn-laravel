@@ -340,8 +340,9 @@
                         
                         <!-- Video Intro -->
                         <div>
-                            <label for="intro_video_url" class="block text-sm font-semibold text-gray-800 mb-1">Intro Video URL <span class="text-xs font-normal text-gray-500">(Optional)</span></label>
-                            <input type="url" name="intro_video_url" id="intro_video_url" value="{{ old('intro_video_url') }}" class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="https://youtube.com/watch?v=...">
+                            <label for="intro_video_url" class="block text-sm font-semibold text-gray-800 mb-1">Intro Video URL (YouTube) <span class="text-red-500">*</span></label>
+                            <p class="text-xs text-gray-500 mb-1.5">Upload a short 30–90s YouTube teaching intro (Public or Unlisted) — used as your marketplace card preview and reviewed during verification.</p>
+                            <input type="url" name="intro_video_url" id="intro_video_url" value="{{ old('intro_video_url') }}" required class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="https://www.youtube.com/watch?v=...">
                         </div>
                     </div>
                 </div>
