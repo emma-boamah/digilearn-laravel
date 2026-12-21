@@ -9,6 +9,8 @@ class TutorProfile extends Model
 {
     use HasFactory;
 
+    public const YOUTUBE_URL_REGEX = '/^https?:\/\/(?:[\w-]+\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|shorts\/|live\/|v\/|watch\?(?:.*&)?v=))([A-Za-z0-9_-]{11})(?:[?&#].*)?$/i';
+
     protected $fillable = [
         'user_id',
         'legal_name',
@@ -83,7 +85,7 @@ class TutorProfile extends Model
             return null;
         }
 
-        if (preg_match('/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|shorts\/|live\/|v\/|watch\?(?:.*&)?v=))([A-Za-z0-9_-]{11})/', $this->intro_video_url, $matches)) {
+        if (preg_match(self::YOUTUBE_URL_REGEX, trim((string) $this->intro_video_url), $matches)) {
             return $matches[1];
         }
 

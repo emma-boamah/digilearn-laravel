@@ -291,8 +291,9 @@ Route::middleware(['subscribed'])->group(function () {
     Route::get('/dashboard/university/course/{courseId}/lessons', [DashboardController::class, 'courseLessonsById'])->name('dashboard.university.course.lessons.by-id');
 
     // Lessons & Document viewing (Read-only for guests)
-    Route::get('/dashboard/lesson/{lessonId}/comments', [DashboardController::class, 'getComments'])->name('dashboard.lesson.comments');
     Route::middleware(['decode.obfuscated'])->group(function () {
+        Route::get('/dashboard/lesson/{lessonId}/comments', [DashboardController::class, 'getComments'])->name('dashboard.lesson.comments');
+        Route::get('/dashboard/lesson/{lessonId}/details', [DashboardController::class, 'getLessonDetails'])->name('dashboard.lesson.details');
         Route::get('/dashboard/lesson/{lessonId}', [DashboardController::class, 'viewLesson'])->name('dashboard.lesson.view');
         Route::get('/dashboard/lesson/{lessonId}/document/{type}', [DocumentController::class, 'viewDocument'])->name('dashboard.lesson.document')->where('type', 'pdf|ppt');
         Route::get('/dashboard/lesson/{lessonId}/document/{type}/content', [DocumentController::class, 'viewDocumentContent'])->name('dashboard.lesson.document.content')->where('type', 'pdf|ppt');
@@ -594,8 +595,7 @@ Route::middleware(['auth'])->group(function () {
             }
             );
 
-            // Comment Mutations
-            Route::post('/dashboard/lesson/{lessonId}/comment', [DashboardController::class, 'postComment'])->name('dashboard.lesson.comment');
+            // Comment Mutations (comment creation already registered above inside decode.obfuscated)
             Route::post('/dashboard/comment/{commentId}/like', [DashboardController::class, 'likeComment'])->name('dashboard.comment.like');
             Route::match(['put', 'post'], '/dashboard/comment/{commentId}', [DashboardController::class, 'updateComment'])->name('dashboard.comment.update');
 

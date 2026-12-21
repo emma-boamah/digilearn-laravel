@@ -63,13 +63,18 @@ class ProcessVideoUploadJob implements ShouldQueue
                 $fullPath = Storage::disk('public')->path($tempPath);
                 $fileSize = Storage::disk('public')->size($tempPath);
 
-                $durationSeconds = $durationService->getDuration($fullPath);
+                $durationSeconds = null;
+                try {
+                    $durationSeconds = $durationService->getDuration($fullPath);
+                } catch (Throwable $probeEx) {
+                    Log::warning("ProcessVideoUploadJob: Duration probe skipped for video #{$video->id}: " . $probeEx->getMessage());
+                }
 
                 $video->duration_seconds = $durationSeconds ?: $video->duration_seconds;
                 $video->file_size_bytes = $fileSize ?: $video->file_size_bytes;
                 $video->save();
 
-                Log::info("ProcessVideoUploadJob: Video #{$video->id} duration: {$durationSeconds}s, size: {$fileSize} bytes");
+                Log::info("ProcessVideoUploadJob: Video #{$video->id} duration: " . ($durationSeconds ?? 0) . "s, size: {$fileSize} bytes");
             }
 
             // Step 2: Handle destination-specific processing (e.g. Vimeo)
@@ -106,9 +111,28 @@ class ProcessVideoUploadJob implements ShouldQueue
                     $errorMsg = is_array($result) ? ($result['error'] ?? 'Unknown Vimeo error') : 'Vimeo upload failed';
                     throw new \Exception("Failed to upload to Vimeo: {$errorMsg}");
                 }
+            } elseif ($destination === 'local' && $tempPath && Storage::disk('public')->exists($tempPath)) {
+                $task?->updateProgress(70, 'Finalizing local video storage...');
+                $finalPath = 'videos/' . basename($tempPath);
+
+                if ($tempPath !== $finalPath && Storage::disk('public')->move($tempPath, $finalPath)) {
+                    $video->update([
+                        'video_path' => $finalPath,
+                        'video_source' => 'local',
+                        'status' => 'approved',
+                        'temp_file_path' => null,
+                        'temp_expires_at' => null,
+                    ]);
+                } else {
+                    $video->update([
+                        'video_path' => $tempPath,
+                        'video_source' => 'local',
+                        'status' => 'approved',
+                    ]);
+                }
             } else {
-                // Local, YouTube, Mux, or already processed
-                if ($video->status === 'processing') {
+                // YouTube, Mux, or already processed
+                if (in_array($video->status, ['processing', 'pending'], true)) {
                     $video->status = 'approved';
                     $video->save();
                 }

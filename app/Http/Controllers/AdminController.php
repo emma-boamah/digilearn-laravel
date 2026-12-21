@@ -4507,28 +4507,38 @@ class AdminController extends Controller
 
                 // Handle Vimeo URL input (when Vimeo upload is selected)
                 if ($request->filled('vimeo_url') && $request->video_source === 'vimeo') {
-                    $parsed = VideoSourceService::parseVideoUrl($request->vimeo_url);
+                    $parsed = VideoSourceService::parseVideoUrl($request->vimeo_url, 'vimeo');
                     if ($parsed && $parsed['source'] === 'vimeo') {
                         $videoData['external_video_id'] = $parsed['video_id'];
                         $videoData['external_video_url'] = $parsed['embed_url'];
                         $videoData['video_source'] = 'vimeo';
+                        $videoData['vimeo_id'] = $parsed['video_id'];
+                        $videoData['vimeo_embed_url'] = $parsed['embed_url'];
                         $videoData['status'] = 'approved'; // Vimeo URLs are auto-approved
                     } else {
                         throw new \Exception('Invalid Vimeo URL provided');
                     }
                 }
-                // Handle external video URL (for other sources like YouTube)
+                // Handle external video URL (YouTube, Mux)
                 elseif ($request->filled('external_video_url')) {
-                    $parsed = VideoSourceService::parseVideoUrl($request->external_video_url);
+                    $parsed = VideoSourceService::parseVideoUrl($request->external_video_url, $request->video_source);
                     if ($parsed) {
                         $videoData['external_video_id'] = $parsed['video_id'];
                         $videoData['external_video_url'] = $parsed['embed_url'];
+                        $videoData['video_source'] = $parsed['source'];
                         $videoData['status'] = 'approved'; // External videos are auto-approved
 
-                        // Try to get duration from YouTube API if it's YouTube
-                        if ($parsed['source'] === 'youtube') {
-                            $youtubeService = new YouTubeService();
-                            $durationSeconds = $youtubeService->getVideoDuration($parsed['video_id']);
+                        if ($parsed['source'] === 'mux') {
+                            $videoData['mux_playback_id'] = $parsed['video_id'];
+                        } elseif ($parsed['source'] === 'youtube') {
+                            try {
+                                if (config('services.youtube.api_key')) {
+                                    $youtubeService = new YouTubeService();
+                                    $videoData['duration_seconds'] = $youtubeService->getVideoDuration($parsed['video_id']);
+                                }
+                            } catch (\Throwable $ytEx) {
+                                Log::warning('Optional YouTube metadata lookup skipped', ['error' => $ytEx->getMessage()]);
+                            }
                         }
                     } else {
                         throw new \Exception('Invalid video URL provided');
@@ -5799,33 +5809,38 @@ class AdminController extends Controller
                 'video_max_size' => $videoMaxSize
             ]);
 
-            // Determine if this is a chunked upload or direct upload
+            // Determine if this is a chunked upload or direct file upload
             $isChunkedUpload = $request->filled('upload_id');
+            $videoSource = strtolower(trim((string) $request->input('video_source', 'local')));
+            $vimeoUrlInput = $request->input('vimeo_url') ?: ($videoSource === 'vimeo' ? $request->input('external_video_url') : null);
+            $hasExternalUrl = $request->filled('external_video_url') || $request->filled('vimeo_url');
 
             $validationRules = [
-                'title' => 'required|string',
+                'title' => 'required|string|max:255',
                 'subject_id' => 'required|exists:subjects,id',
                 'description' => 'nullable|string',
                 'grade_level' => 'nullable|string',
                 'level_ids' => 'nullable|array',
                 'level_ids.*' => 'exists:levels,id',
-                'video_source' => 'required|string',
+                'video_source' => 'required|in:local,youtube,vimeo,mux,none',
                 'thumbnail_file' => 'nullable|image|mimes:' . implode(',', $uploadConfig['thumbnail']['mimes']) . '|max:' . $thumbnailMaxSize,
-                'external_video_url' => 'nullable|url',
-                'vimeo_url' => 'nullable|url',
+                'external_video_url' => ($videoSource === 'youtube' || $videoSource === 'mux' ? 'required' : 'nullable') . '|string|max:1000',
+                'vimeo_url' => 'nullable|string|max:1000',
                 'upload_destination' => 'nullable|string'
             ];
 
             if (!$isChunkedUpload) {
-                // Only require video_file for direct uploads if source is local or vimeo-file
-                $isLocalOrVimeoFile = in_array($request->video_source, ['local', 'vimeo']) && !$request->filled('vimeo_url') && !$request->filled('external_video_url');
-                $validationRules['video_file'] = ($isLocalOrVimeoFile ? 'required' : 'nullable') . '|file|mimes:' . implode(',', $uploadConfig['video']['mimes']) . '|max:' . $videoMaxSize;
+                $requiresFile = ($videoSource === 'local') || ($videoSource === 'vimeo' && !$hasExternalUrl);
+                $validationRules['video_file'] = ($requiresFile ? 'required' : 'nullable') . '|file|mimes:' . implode(',', $uploadConfig['video']['mimes']) . '|max:' . $videoMaxSize;
             } else {
-                // For chunked uploads, require upload_id
                 $validationRules['upload_id'] = 'required|string';
             }
 
             $request->validate($validationRules, [
+                'external_video_url.required' => $videoSource === 'mux'
+                    ? 'Please enter a Mux stream URL or Playback ID.'
+                    : 'Please enter a valid video URL.',
+                'video_file.required' => 'Please select a video file to upload, or switch Video Source to YouTube / Vimeo / Mux.',
                 'video_file.max' => 'Video file size cannot exceed ' . $uploadConfig['video']['max_size_display'] . '.',
                 'video_file.mimes' => 'Invalid video format. Accepted formats: ' . implode(', ', array_map('strtoupper', $uploadConfig['video']['mimes'])) . '. Please ensure the file is a video file, not a document, image, or GIF.',
                 'video_file.file' => 'The uploaded file is not a valid video file.',
@@ -5838,13 +5853,14 @@ class AdminController extends Controller
                 'title' => $request->title,
                 'subject_id' => $request->subject_id,
                 'grade_level' => $request->grade_level,
-                'video_source' => $request->video_source,
+                'video_source' => $videoSource,
                 'is_chunked' => $isChunkedUpload
             ]);
 
             DB::beginTransaction();
 
-            $hasVideoContent = $request->hasFile('video_file') || $request->filled('vimeo_url') || $request->filled('external_video_url') || $request->filled('upload_id');
+            $hasFileUpload = $isChunkedUpload || $request->hasFile('video_file');
+            $hasVideoContent = $hasFileUpload || $hasExternalUrl;
 
             $videoData = [
                 'title' => $request->title,
@@ -5852,29 +5868,65 @@ class AdminController extends Controller
                 'description' => $request->description,
                 'grade_level' => $request->grade_level,
                 'uploaded_by' => Auth::id(),
-                'video_source' => $hasVideoContent ? ($request->video_source ?? 'local') : 'none',
-                'status' => $hasVideoContent ? 'pending' : 'approved'
+                'video_source' => $hasVideoContent ? ($videoSource !== '' ? $videoSource : 'local') : 'none',
+                'status' => $hasFileUpload ? 'processing' : 'approved',
             ];
 
-            // Handle different video sources
-            if ($request->filled('vimeo_url') && $request->video_source === 'vimeo') {
-                $parsed = VideoSourceService::parseVideoUrl($request->vimeo_url);
+            // Handle URL-based video sources synchronously (no background file processing needed)
+            if (!$hasFileUpload && $videoSource === 'vimeo' && !empty($vimeoUrlInput)) {
+                $parsed = VideoSourceService::parseVideoUrl($vimeoUrlInput, 'vimeo');
                 if ($parsed && $parsed['source'] === 'vimeo') {
                     $videoData['external_video_id'] = $parsed['video_id'];
                     $videoData['external_video_url'] = $parsed['embed_url'];
+                    $videoData['vimeo_id'] = $parsed['video_id'];
+                    $videoData['vimeo_embed_url'] = $parsed['embed_url'];
                     $videoData['video_source'] = 'vimeo';
                     $videoData['status'] = 'approved';
                 } else {
-                    throw new \Exception('Invalid Vimeo URL provided');
+                    throw new \InvalidArgumentException('Please enter a valid Vimeo URL (e.g. https://vimeo.com/123456789).');
                 }
-            } elseif ($request->filled('external_video_url')) {
+            } elseif (!$hasFileUpload && in_array($videoSource, ['youtube', 'mux'], true)) {
+                $parsed = VideoSourceService::parseVideoUrl($request->external_video_url, $videoSource);
+                if ($parsed && $parsed['source'] === $videoSource) {
+                    $videoData['external_video_id'] = $parsed['video_id'];
+                    $videoData['external_video_url'] = $parsed['embed_url'];
+                    $videoData['video_source'] = $parsed['source'];
+                    $videoData['status'] = 'approved';
+
+                    if ($parsed['source'] === 'mux') {
+                        $videoData['mux_playback_id'] = $parsed['video_id'];
+                    } elseif ($parsed['source'] === 'youtube') {
+                        try {
+                            if (config('services.youtube.api_key')) {
+                                $youtubeService = new YouTubeService();
+                                $durationSeconds = $youtubeService->getVideoDuration($parsed['video_id']);
+                                if ($durationSeconds) {
+                                    $videoData['duration_seconds'] = $durationSeconds;
+                                }
+                            }
+                        } catch (\Throwable $ytEx) {
+                            Log::warning('Optional YouTube metadata lookup skipped', ['error' => $ytEx->getMessage()]);
+                        }
+                    }
+                } else {
+                    throw new \InvalidArgumentException(
+                        $videoSource === 'youtube'
+                            ? 'Please enter a valid YouTube URL (watch, youtu.be, shorts, or embed).'
+                            : 'Please enter a valid Mux stream URL or Playback ID.'
+                    );
+                }
+            } elseif (!$hasFileUpload && $request->filled('external_video_url')) {
                 $parsed = VideoSourceService::parseVideoUrl($request->external_video_url);
                 if ($parsed) {
                     $videoData['external_video_id'] = $parsed['video_id'];
                     $videoData['external_video_url'] = $parsed['embed_url'];
+                    $videoData['video_source'] = $parsed['source'];
                     $videoData['status'] = 'approved';
+                    if ($parsed['source'] === 'mux') {
+                        $videoData['mux_playback_id'] = $parsed['video_id'];
+                    }
                 } else {
-                    throw new \Exception('Invalid video URL provided');
+                    throw new \InvalidArgumentException('Invalid video URL provided.');
                 }
             }
 
@@ -5923,15 +5975,14 @@ class AdminController extends Controller
                 ]
             );
 
-            // Handle file upload - either chunked or direct
+            // Handle file upload - either chunked or direct; URL/no-video skips background job & completes immediately
+            $requiresProcessing = false;
             if ($isChunkedUpload) {
-                // Handle chunked upload - file is already assembled in temp_videos
                 $uploadId = $request->input('upload_id');
                 $chunkFilename = $request->input('filename', 'video');
                 $tempFilename = $uploadId . '_' . $chunkFilename;
                 $tempPath = 'temp_videos/' . $tempFilename;
 
-                // Verify the file exists
                 if (!Storage::disk('public')->exists($tempPath)) {
                     throw new \Exception('Reassembled file not found. Upload may have failed.');
                 }
@@ -5941,10 +5992,7 @@ class AdminController extends Controller
                     $video->update(['video_source' => $request->upload_destination]);
                 }
 
-                // Dispatch background processing job:
-                // If on local and using database queue without active workers, dispatchAfterResponse sends the HTTP response immediately
-                // to close the client modal and then completes processing on server without waiting for queue worker!
-                // On production, it queues onto the 'uploads' background worker.
+                $requiresProcessing = true;
                 if (app()->environment('local') && config('queue.default') === 'database') {
                     ProcessVideoUploadJob::dispatchAfterResponse($video->id, $uploadTask->id, $request->input('upload_destination'));
                 } else {
@@ -5952,7 +6000,6 @@ class AdminController extends Controller
                 }
 
             } elseif ($request->hasFile('video_file')) {
-                // Handle direct upload
                 $videoFile = $request->file('video_file');
                 $filename = time() . '_' . $video->id . '.' . $videoFile->getClientOriginalExtension();
                 $tempPath = $videoFile->storeAs('temp_videos', $filename, 'public');
@@ -5962,7 +6009,7 @@ class AdminController extends Controller
                     $video->update(['video_source' => $request->upload_destination]);
                 }
 
-                // Dispatch background processing job
+                $requiresProcessing = true;
                 if (app()->environment('local') && config('queue.default') === 'database') {
                     ProcessVideoUploadJob::dispatchAfterResponse($video->id, $uploadTask->id, $request->input('upload_destination'));
                 } else {
@@ -5970,8 +6017,8 @@ class AdminController extends Controller
                 }
 
             } else {
-                // URL-based video or no media
-                $uploadTask->markCompleted('Video saved successfully!');
+                // URL-based (YouTube, Vimeo URL, Mux) or No-Video: ready immediately with zero background queue delay
+                $uploadTask->markCompleted('Saved and ready!');
             }
 
             // Handle thumbnail
@@ -5988,14 +6035,32 @@ class AdminController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Video uploaded and queued for background processing',
+                'message' => $requiresProcessing
+                    ? 'Video uploaded and queued for background processing'
+                    : 'Content saved and ready immediately!',
                 'data' => [
                     'video_id' => $video->id,
                     'task_id' => $uploadTask->id,
                     'status' => $uploadTask->status,
+                    'requires_processing' => $requiresProcessing,
                 ]
             ]);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->validator->errors()->first(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -6046,11 +6111,12 @@ class AdminController extends Controller
     }
 
     /**
-     * Get all active and recent upload tasks for the current user.
+     * Get genuinely active background upload tasks for the current user (never resurrect old finished tasks).
      */
     public function getActiveUploadTasks()
     {
         $tasks = UploadTask::where('user_id', Auth::id())
+            ->whereIn('status', ['uploading', 'queued', 'processing'])
             ->where('created_at', '>=', now()->subHours(12))
             ->orderBy('created_at', 'desc')
             ->limit(10)

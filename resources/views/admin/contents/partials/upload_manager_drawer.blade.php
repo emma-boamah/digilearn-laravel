@@ -26,11 +26,14 @@
                 <span id="drawerActiveBadge" style="background-color: rgba(37, 99, 235, 0.8); color: white; font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 9999px; border: 1px solid rgba(59, 130, 246, 0.4);">1 Active</span>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
-                <button type="button" id="clearCompletedUploadsBtn" style="background: none; border: none; color: #94a3b8; font-size: 12px; padding: 4px 8px; border-radius: 4px; cursor: pointer;" title="Clear completed tasks">
-                    <i class="fas fa-check-double text-[11px]"></i>
+                <button type="button" id="clearCompletedUploadsBtn" style="background: none; border: none; color: #94a3b8; font-size: 12px; padding: 4px 8px; border-radius: 4px; cursor: pointer;" title="Clear finished tasks">
+                    <i class="fas fa-broom text-[11px]"></i>
                 </button>
                 <button type="button" id="minimizeDrawerBtn" style="background: none; border: none; color: #94a3b8; font-size: 12px; padding: 4px 8px; border-radius: 4px; cursor: pointer;" title="Minimize">
                     <i class="fas fa-chevron-down text-xs"></i>
+                </button>
+                <button type="button" id="closeUploadDrawerBtn" style="background: none; border: none; color: #94a3b8; font-size: 14px; padding: 2px 7px; border-radius: 4px; cursor: pointer;" title="Dismiss & close">
+                    &times;
                 </button>
             </div>
         </div>

@@ -27,16 +27,16 @@ class VideoSourceService
     /**
      * Parse video URL and extract source and ID
      */
-    public static function parseVideoUrl($url)
+    public static function parseVideoUrl($url, ?string $preferredSource = null)
     {
         if (empty($url)) {
             return null;
         }
 
-        $url = trim($url);
+        $url = trim((string) $url);
 
-        // YouTube patterns
-        if (preg_match('/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/', $url, $matches)) {
+        // YouTube patterns (watch, youtu.be, embed, shorts, live, v)
+        if (preg_match('/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|shorts\/|live\/|v\/|watch\?(?:.*&)?v=))([A-Za-z0-9_-]{11})/', $url, $matches)) {
             return [
                 'source' => self::SOURCE_YOUTUBE,
                 'video_id' => $matches[1],
@@ -45,7 +45,7 @@ class VideoSourceService
         }
 
         // Vimeo patterns
-        if (preg_match('/vimeo\.com\/(?:video\/)?(\d+)/', $url, $matches)) {
+        if (preg_match('/vimeo\.com\/(?:channels\/[^\/]+\/|groups\/[^\/]+\/videos\/|video\/)?(\d+)/', $url, $matches)) {
             return [
                 'source' => self::SOURCE_VIMEO,
                 'video_id' => $matches[1],
@@ -53,12 +53,21 @@ class VideoSourceService
             ];
         }
 
-        // Mux patterns (playback URLs)
-        if (preg_match('/stream\.mux\.com\/([a-zA-Z0-9]+)/', $url, $matches)) {
+        // Mux patterns (playback URLs or bare Playback ID when Mux is selected)
+        if (preg_match('/stream\.mux\.com\/([a-zA-Z0-9_-]+)/', $url, $matches)) {
+            $playbackId = preg_replace('/\.m3u8$/i', '', $matches[1]);
             return [
                 'source' => self::SOURCE_MUX,
-                'video_id' => $matches[1],
-                'embed_url' => $url,
+                'video_id' => $playbackId,
+                'embed_url' => "https://stream.mux.com/{$playbackId}.m3u8",
+            ];
+        }
+
+        if ($preferredSource === self::SOURCE_MUX && preg_match('/^[a-zA-Z0-9]{12,64}$/', $url)) {
+            return [
+                'source' => self::SOURCE_MUX,
+                'video_id' => $url,
+                'embed_url' => "https://stream.mux.com/{$url}.m3u8",
             ];
         }
 
@@ -70,7 +79,7 @@ class VideoSourceService
      */
     public static function validateVideoUrl($url, $source = null)
     {
-        $parsed = self::parseVideoUrl($url);
+        $parsed = self::parseVideoUrl($url, $source);
 
         if (!$parsed) {
             return false;

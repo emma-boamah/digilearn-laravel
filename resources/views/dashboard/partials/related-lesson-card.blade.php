@@ -15,6 +15,7 @@
     $externalVideoId = is_object($lesson) ? ($lesson->external_video_id ?? '') : ($lesson['external_video_id'] ?? '');
     $vimeoId = is_object($lesson) ? ($lesson->vimeo_id ?? '') : ($lesson['vimeo_id'] ?? '');
     $muxPlaybackId = is_object($lesson) ? ($lesson->mux_playback_id ?? '') : ($lesson['mux_playback_id'] ?? '');
+    $commentsCount = (int) (is_object($lesson) ? ($lesson->comments_count ?? 0) : ($lesson['comments_count'] ?? 0));
     $rawThumbnail = is_object($lesson) ? ($lesson->thumbnail ?? ($lesson->thumbnail_path ?? '')) : ($lesson['thumbnail'] ?? ($lesson['thumbnail_path'] ?? ''));
 
     // Dynamic resolution based on video source
@@ -66,6 +67,10 @@
     }
     .related-video-item:hover {
         background-color: var(--gray-50);
+    }
+    .related-video-item.is-switching {
+        opacity: 0.6;
+        pointer-events: none;
     }
     .related-video-item .video-thumbnail {
         width: 180px;
@@ -190,6 +195,7 @@
      data-external-video-id="{{ $externalVideoId }}" 
      data-mux-playback-id="{{ $muxPlaybackId }}" 
      data-thumbnail="{{ $thumbnailUrl }}"
+     data-comments-count="{{ $commentsCount }}"
      data-loaded="false"
      data-access-level="{{ $accessLevel }}"
      @if($isPreview) data-upgrade-prompt="{{ json_encode(is_object($lesson) ? ($lesson->access_info['upgrade_prompt'] ?? null) : ($lesson['access_info']['upgrade_prompt'] ?? null)) }}" @endif>
@@ -248,7 +254,12 @@
     
     <div class="video-details related-video-details">
         <h4 class="video-title">{{ $title }}</h4>
-        <p class="video-meta">{{ $instructor }} • {{ $year }}</p>
+        <p class="video-meta">
+            {{ $instructor }} • {{ $year }}
+            @if($commentsCount > 0)
+                • {{ $commentsCount }} {{ $commentsCount === 1 ? 'comment' : 'comments' }}
+            @endif
+        </p>
         
         <div class="lesson-actions related-lesson-actions">
             <button class="action-icon-btn save-btn related-save-btn" title="Save for later" 

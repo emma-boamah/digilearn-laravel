@@ -218,7 +218,10 @@ class RelatedLessonsService
                 $q->whereNull('is_agent_generated')
                   ->orWhere('is_agent_generated', false);
             })
-            ->with(['uploader', 'subject', 'categories'])
+            ->with(['uploader', 'subject', 'categories', 'quiz', 'documents'])
+            ->withCount(['comments as approved_comments_count' => function ($q) {
+                $q->where('is_approved', true);
+            }])
             ->where('id', '!=', $currentLesson['id']);
             
         // Apply subject filter if specified
@@ -256,8 +259,10 @@ class RelatedLessonsService
                 'external_video_id' => $video->external_video_id,
                 'mux_playback_id' => $video->mux_playback_id,
                 'documents_count' => $video->documents->count(),
+                'comments_count' => (int) ($video->approved_comments_count ?? $video->comments_count ?? 0),
                 'has_quiz' => !empty($video->quiz),
                 'quiz_id' => $video->quiz ? $video->quiz->id : null,
+                'encoded_quiz_id' => $video->quiz ? UrlObfuscator::encode($video->quiz->id) : null,
                 'categories' => $video->categories ? $video->categories->map(function($cat) {
                     return [
                         'id' => $cat->id,

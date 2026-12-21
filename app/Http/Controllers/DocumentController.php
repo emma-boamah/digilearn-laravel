@@ -530,11 +530,9 @@ PROMPT;
             session(['selected_level_group' => $selectedLevelGroup]);
         }
 
-        // Get lesson data from database (similar to DashboardController approach)
-        $gradeLevels = $this->getGradeLevelForLevelGroup($selectedLevelGroup);
+        // Look up the approved lesson directly (supports cross-level related lessons too)
         $schoolId = $user ? $user->school_id : null;
-        $videos = \App\Models\Video::approved()
-            ->whereIn('grade_level', $gradeLevels)
+        $video = \App\Models\Video::approved()
             ->where(function ($q) use ($schoolId) {
                 if ($schoolId) {
                     $q->whereNull('school_id')->orWhere('school_id', $schoolId);
@@ -542,20 +540,21 @@ PROMPT;
                     $q->whereNull('school_id');
                 }
             })
-            ->with('documents')->get();
-        $lesson = $videos->firstWhere('id', (int)$lessonId);
+            ->with(['documents', 'subject', 'uploader'])
+            ->find((int) $lessonId);
 
         // Convert to array format expected by the view
-        if ($lesson) {
+        $lesson = null;
+        if ($video) {
             $lesson = [
-                'id' => $lesson->id,
-                'title' => $lesson->title,
-                'subject' => $lesson->subject->name ?? 'Subject',
-                'duration' => $lesson->duration ?? 'Unknown',
-                'instructor' => $lesson->instructor ?? 'Unknown',
-                'year' => $lesson->year ?? '2025',
-                'video_url' => $lesson->getVideoUrl(),
-                'thumbnail' => $lesson->thumbnail ?? null,
+                'id' => $video->id,
+                'title' => $video->title,
+                'subject' => $video->subject->name ?? 'Subject',
+                'duration' => $video->duration ?? 'Unknown',
+                'instructor' => $video->uploader->name ?? ($video->instructor ?? 'Unknown'),
+                'year' => $video->created_at?->format('Y') ?? ($video->year ?? date('Y')),
+                'video_url' => $video->getVideoUrl(),
+                'thumbnail' => $video->thumbnail ?? null,
             ];
         }
 
@@ -599,11 +598,9 @@ PROMPT;
             session(['selected_level_group' => $selectedLevelGroup]);
         }
 
-        // Get lesson data from database (similar to DashboardController approach)
-        $gradeLevels = $this->getGradeLevelForLevelGroup($selectedLevelGroup);
+        // Look up the approved lesson directly and verify subscription access against its grade level
         $schoolId = $user ? $user->school_id : null;
-        $videos = \App\Models\Video::approved()
-            ->whereIn('grade_level', $gradeLevels)
+        $video = \App\Models\Video::approved()
             ->where(function ($q) use ($schoolId) {
                 if ($schoolId) {
                     $q->whereNull('school_id')->orWhere('school_id', $schoolId);
@@ -611,28 +608,20 @@ PROMPT;
                     $q->whereNull('school_id');
                 }
             })
-            ->with('documents')->get();
+            ->with(['documents', 'subject', 'uploader'])
+            ->find((int) $lessonId);
 
-        // Filter videos based on user's subscription access
-        $user = Auth::user();
-        $allowedGradeLevels = \App\Services\SubscriptionAccessService::getAllowedGradeLevels($user);
-        $videos = $videos->filter(function ($video) use ($allowedGradeLevels) {
-            return in_array($video->grade_level, $allowedGradeLevels);
-        });
-
-        $lesson = $videos->firstWhere('id', (int)$lessonId);
-
-        // Convert to array format expected by the view
-        if ($lesson) {
+        $lesson = null;
+        if ($video && \App\Services\SubscriptionAccessService::canAccessGradeLevel($user, $video->grade_level)) {
             $lesson = [
-                'id' => $lesson->id,
-                'title' => $lesson->title,
-                'subject' => $lesson->subject->name ?? 'Subject',
-                'duration' => $lesson->duration ?? 'Unknown',
-                'instructor' => $lesson->instructor ?? 'Unknown',
-                'year' => $lesson->year ?? '2025',
-                'video_url' => $lesson->getVideoUrl(),
-                'thumbnail' => $lesson->thumbnail ?? null,
+                'id' => $video->id,
+                'title' => $video->title,
+                'subject' => $video->subject->name ?? 'Subject',
+                'duration' => $video->duration ?? 'Unknown',
+                'instructor' => $video->uploader->name ?? ($video->instructor ?? 'Unknown'),
+                'year' => $video->created_at?->format('Y') ?? ($video->year ?? date('Y')),
+                'video_url' => $video->getVideoUrl(),
+                'thumbnail' => $video->thumbnail ?? null,
             ];
         }
 

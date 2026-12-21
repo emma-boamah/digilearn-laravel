@@ -118,6 +118,7 @@ class TutorDashboardTest extends TestCase
                 'tagline' => 'Senior STEM Tutor',
                 'bio' => '10 years teaching physics and math.',
                 'qualifications' => 'Ph.D. Physics',
+                'intro_video_url' => 'https://youtu.be/dQw4w9WgXcQ',
                 'admin_support_phone' => '+233 24 123 4567',
             ])
             ->assertRedirect(route('tutors.profile.settings', ['tab' => 'profile']));
@@ -209,8 +210,7 @@ class TutorDashboardTest extends TestCase
                 'tagline' => 'Physics & Math',
                 'bio' => 'Detailed bio.',
                 'qualifications' => 'BSc Education',
-                'scheduling_preference' => 'in_app',
-                'communication_handle' => 'tutor.handle',
+                'intro_video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
                 'headshot_file' => $tutorUpload,
             ])
             ->assertRedirect(route('tutors.profile.settings', ['tab' => 'profile']));
@@ -396,22 +396,37 @@ class TutorDashboardTest extends TestCase
             'google_avatar' => 'https://example.com/applicant.jpg',
         ]);
 
+        $baseApplicationPayload = [
+            'legal_name' => 'Ama Serwaa',
+            'tagline' => 'Robotics Instructor',
+            'bio' => 'Teaching robotics and embedded systems.',
+            'id_type' => 'passport',
+            'id_document_file' => UploadedFile::fake()->image('passport.png', 200, 200),
+            'qualifications' => 'BSc Computer Engineering',
+            'admin_support_phone' => '+233 20 555 0199',
+            'payout_method' => 'momo',
+            'payout_momo_network' => 'MTN',
+            'payout_momo_number' => '0244000111',
+            'custom_subjects' => [
+                ['name' => '  Robotics   Engineering ', 'rate' => 95.00],
+            ],
+        ];
+
+        // Missing or non-YouTube intro_video_url is rejected
         $this->actingAs($applicant)
-            ->post(route('tutors.storeApplication'), [
-                'legal_name' => 'Ama Serwaa',
-                'tagline' => 'Robotics Instructor',
-                'bio' => 'Teaching robotics and embedded systems.',
-                'id_type' => 'passport',
-                'id_document_file' => UploadedFile::fake()->image('passport.png', 200, 200),
-                'qualifications' => 'BSc Computer Engineering',
-                'admin_support_phone' => '+233 20 555 0199',
-                'payout_method' => 'momo',
-                'payout_momo_network' => 'MTN',
-                'payout_momo_number' => '0244000111',
-                'custom_subjects' => [
-                    ['name' => '  Robotics   Engineering ', 'rate' => 95.00],
-                ],
-            ])
+            ->post(route('tutors.storeApplication'), $baseApplicationPayload)
+            ->assertSessionHasErrors('intro_video_url');
+
+        $this->actingAs($applicant)
+            ->post(route('tutors.storeApplication'), array_merge($baseApplicationPayload, [
+                'intro_video_url' => 'https://example.com/not-youtube',
+            ]))
+            ->assertSessionHasErrors('intro_video_url');
+
+        $this->actingAs($applicant)
+            ->post(route('tutors.storeApplication'), array_merge($baseApplicationPayload, [
+                'intro_video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            ]))
             ->assertRedirect(route('tutors.dashboard'));
 
         $this->assertDatabaseHas('tutor_profiles', [

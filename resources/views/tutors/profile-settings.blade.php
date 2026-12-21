@@ -947,8 +947,11 @@
 
                 <div class="profile-grid-2">
                     <div class="profile-field" style="margin-bottom: 0;">
-                        <label class="profile-label">Intro Video URL (YouTube / Vimeo)</label>
-                        <input type="url" name="intro_video_url" value="{{ old('intro_video_url', $tutorProfile->intro_video_url) }}" placeholder="https://www.youtube.com/watch?v=..." class="profile-input">
+                        <label class="profile-label">Intro Video URL (YouTube) <span style="color: #dc2626;">*</span></label>
+                        <input type="url" name="intro_video_url" required value="{{ old('intro_video_url', $tutorProfile->intro_video_url) }}" placeholder="https://www.youtube.com/watch?v=..." class="profile-input">
+                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem;">
+                            Short 30–90s YouTube video shown on your Find Tutors card preview.
+                        </div>
                     </div>
 
                     <div class="profile-field" style="margin-bottom: 0;">
