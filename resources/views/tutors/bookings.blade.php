@@ -76,9 +76,6 @@
                                 <!-- Accept Button / Form -->
                                 <form action="{{ route('tutors.bookings.accept', $booking->id) }}" method="POST" style="flex: 1 1 130px;">
                                     @csrf
-                                    @if(isset($tutorProfile) && $tutorProfile->scheduling_preference === 'external' && $tutorProfile->scheduling_link)
-                                        <input type="hidden" name="meeting_link" value="{{ $tutorProfile->scheduling_link }}">
-                                    @endif
                                     <button type="submit" style="width: 100%; background: #10b981; color: white; border: none; padding: 0.5rem; border-radius: 6px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
                                         Accept Request
                                     </button>

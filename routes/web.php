@@ -12,6 +12,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\NotesController;
 use App\Http\Controllers\Quiz\QuizController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\AccountDeletionController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\TutorController;
 use App\Http\Controllers\TutorEarningsController;
@@ -187,6 +188,10 @@ Route::get('/contact', [ContactController::class, 'index'])->name('contact');
 Route::get('/guidelines/account-suspension', function () {
     return view('guidelines.account-suspension');
 })->name('guidelines.account-suspension');
+Route::get('/account-deletion', [AccountDeletionController::class, 'show'])->name('account-deletion.show');
+Route::post('/account-deletion', [AccountDeletionController::class, 'store'])
+    ->middleware('throttle:5,60')
+    ->name('account-deletion.store');
 Route::get('/pricing', [PricingController::class, 'index'])->name('pricing');
 Route::get('/pricing-plan/{slug}', [PricingController::class, 'getPlanDetails'])->name('pricing.plan-details');
 Route::get('/pricing/pricing-details', [PricingController::class, 'show'])->name('pricing-details');
@@ -729,6 +734,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
             Route::post('/tutors/{id}/reject', [AdminController::class, 'rejectTutor'])->name('tutors.reject');
             Route::delete('/tutors/{id}/profile', [AdminController::class, 'destroyTutorProfile'])->name('tutors.destroyProfile');
             Route::delete('/tutors/{id}/account', [AdminController::class, 'destroyTutorAccount'])->name('tutors.destroyAccount');
+
+            // Account Deletion Request Queue
+            Route::get('/account-deletions', [AdminController::class, 'accountDeletionRequests'])->name('account-deletions.index');
+            Route::post('/account-deletions/{id}/process', [AdminController::class, 'processAccountDeletionRequest'])->name('account-deletions.process');
+            Route::post('/account-deletions/{id}/reject', [AdminController::class, 'rejectAccountDeletionRequest'])->name('account-deletions.reject');
 
             // Platform Settings (Commission & Payout Config)
             Route::get('/platform-settings', [AdminController::class, 'platformSettings'])->name('platform-settings.index');

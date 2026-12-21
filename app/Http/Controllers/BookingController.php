@@ -91,18 +91,10 @@ class BookingController extends Controller
             // Calculate platform commission split via TutorRateService
             $split = $this->rateService->calculateCommissionSplit($totalCreditsRequired);
 
-            $tutor = User::with('tutorProfile')->find($tutorId);
             $status = $startDateTime ? 'scheduled' : 'pending_scheduling';
 
-            $useExternalScheduler = !$startDateTime
-                && $tutor?->tutorProfile
-                && $tutor->tutorProfile->scheduling_preference === 'external'
-                && !empty($tutor->tutorProfile->scheduling_link);
-
             $roomId = 'room-' . \Illuminate\Support\Str::random(10);
-            $meetingLink = $useExternalScheduler
-                ? $tutor->tutorProfile->scheduling_link
-                : route('dashboard.classroom.show', ['roomId' => $roomId]);
+            $meetingLink = route('dashboard.classroom.show', ['roomId' => $roomId]);
 
             $booking = Booking::create([
                 'student_id' => $student->id,
@@ -116,9 +108,7 @@ class BookingController extends Controller
                 'meeting_link' => $meetingLink,
             ]);
 
-            if (!$useExternalScheduler) {
-                $this->classroomService->provisionForBooking($booking, $roomId);
-            }
+            $this->classroomService->provisionForBooking($booking, $roomId);
 
             DB::commit();
 

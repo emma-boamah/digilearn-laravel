@@ -14,6 +14,7 @@ use App\Models\VirtualClass;
 use App\Services\ClassroomService;
 use App\Services\ImageOptimizerService;
 use App\Services\TutorAccountService;
+use App\Services\UrlObfuscator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -29,9 +30,29 @@ class TutorController extends Controller
             $q->where('is_approved', true);
         })->with(['tutorProfile', 'tutorSubjects.subject']);
 
-        if ($request->has('subject_id') && $request->subject_id != '') {
-            $query->whereHas('tutorSubjects', function ($q) use ($request) {
-                $q->where('subject_id', $request->subject_id);
+        // Reject plain numeric subject ID enumeration attempts
+        if ($request->filled('subject_id')) {
+            abort(404);
+        }
+
+        $selectedSubjectId = null;
+        $selectedSubjectParam = $request->query('subject');
+
+        if ($selectedSubjectParam !== null && $selectedSubjectParam !== '') {
+            if (ctype_digit((string) $selectedSubjectParam)) {
+                abort(404);
+            }
+
+            $parsed = UrlObfuscator::parseSeoUrl((string) $selectedSubjectParam);
+            $decodedId = $parsed['id'] ?? UrlObfuscator::decode((string) $selectedSubjectParam);
+
+            if (!$decodedId || !ctype_digit((string) $decodedId)) {
+                abort(404);
+            }
+
+            $selectedSubjectId = (int) $decodedId;
+            $query->whereHas('tutorSubjects', function ($q) use ($selectedSubjectId) {
+                $q->where('subject_id', $selectedSubjectId);
             });
         }
 
@@ -50,8 +71,6 @@ class TutorController extends Controller
                   });
             });
         }
-
-        $selectedSubjectId = $request->filled('subject_id') ? (int) $request->subject_id : null;
 
         $tutors = $query
             ->orderByDesc('users.updated_at')
@@ -80,7 +99,7 @@ class TutorController extends Controller
             });
         })->orderBy('name')->get();
 
-        return view('tutors.index', compact('tutors', 'subjects', 'selectedSubjectId'));
+        return view('tutors.index', compact('tutors', 'subjects', 'selectedSubjectId', 'selectedSubjectParam'));
     }
 
     /**
@@ -262,9 +281,8 @@ class TutorController extends Controller
             'qualifications' => 'required|string|max:1000',
             'certificates_file' => 'nullable|mimes:pdf,jpeg,png,jpg|max:10240',
             'intro_video_url' => 'nullable|url',
-            'scheduling_preference' => 'required|in:in_app,external',
-            'scheduling_link' => 'required_if:scheduling_preference,external|nullable|url',
-            'communication_handle' => 'required|string|max:255',
+            'communication_handle' => 'nullable|string|max:255',
+            'admin_support_phone' => 'nullable|string|max:32',
             'payout_method' => 'required|in:momo,bank',
             'payout_momo_network' => 'required_if:payout_method,momo|nullable|in:MTN,Telecel,AT',
             'payout_momo_number' => 'required_if:payout_method,momo|nullable|string|max:20',
@@ -326,9 +344,10 @@ class TutorController extends Controller
             'certificates_path' => $certificatesPath,
             'qualifications' => $request->qualifications,
             'intro_video_url' => $request->intro_video_url,
-            'scheduling_preference' => $request->scheduling_preference,
-            'scheduling_link' => $request->scheduling_preference === 'external' ? $request->scheduling_link : null,
-            'communication_handle' => $request->communication_handle,
+            'scheduling_preference' => 'in_app',
+            'scheduling_link' => null,
+            'communication_handle' => $request->input('communication_handle'),
+            'admin_support_phone' => $request->input('admin_support_phone'),
             'payout_method' => $request->payout_method,
             'payout_momo_network' => $request->payout_momo_network,
             'payout_momo_number' => $request->payout_momo_number,
@@ -428,9 +447,8 @@ class TutorController extends Controller
             'bio' => 'required|string|max:1000',
             'qualifications' => 'required|string|max:1000',
             'intro_video_url' => 'nullable|url',
-            'scheduling_preference' => 'required|in:in_app,external',
-            'scheduling_link' => 'required_if:scheduling_preference,external|nullable|url',
-            'communication_handle' => 'required|string|max:255',
+            'communication_handle' => 'nullable|string|max:255',
+            'admin_support_phone' => 'nullable|string|max:32',
             'headshot_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ];
 
@@ -483,10 +501,13 @@ class TutorController extends Controller
                 'bio' => $request->bio,
                 'qualifications' => $request->qualifications,
                 'intro_video_url' => $request->intro_video_url,
-                'scheduling_preference' => $request->scheduling_preference,
-                'scheduling_link' => $request->scheduling_preference === 'external' ? $request->scheduling_link : null,
-                'communication_handle' => $request->communication_handle,
+                'scheduling_preference' => 'in_app',
+                'scheduling_link' => null,
+                'admin_support_phone' => $request->input('admin_support_phone'),
             ]);
+            if ($request->exists('communication_handle')) {
+                $updateData['communication_handle'] = $request->input('communication_handle');
+            }
 
             if ($request->hasFile('headshot_file')) {
                 $updateData['headshot_path'] = $this->storeSyncedAvatar($user, $tutorProfile, $request->file('headshot_file'));
@@ -547,11 +568,11 @@ class TutorController extends Controller
                 ->with('info', 'No active tutor profile was found for your account.');
         }
 
-        if (!$this->verifyDeletionConfirmation($request, $user)) {
-            return back()->with('error', $this->deletionConfirmationErrorMessage($user));
+        if (!$tutorAccountService->verifyUserConfirmation($request, $user)) {
+            return back()->with('error', $tutorAccountService->userConfirmationErrorMessage($user));
         }
 
-        if ($blockerMessage = $this->formatSelfDeletionBlockerMessage($tutorAccountService->getSelfDeletionBlockers($user))) {
+        if ($blockerMessage = $tutorAccountService->formatSelfDeletionBlockerMessage($tutorAccountService->getSelfDeletionBlockers($user))) {
             return back()->with('error', $blockerMessage);
         }
 
@@ -568,11 +589,11 @@ class TutorController extends Controller
     {
         $user = Auth::user();
 
-        if (!$this->verifyDeletionConfirmation($request, $user)) {
-            return back()->with('error', $this->deletionConfirmationErrorMessage($user));
+        if (!$tutorAccountService->verifyUserConfirmation($request, $user)) {
+            return back()->with('error', $tutorAccountService->userConfirmationErrorMessage($user));
         }
 
-        if ($blockerMessage = $this->formatSelfDeletionBlockerMessage($tutorAccountService->getSelfDeletionBlockers($user))) {
+        if ($blockerMessage = $tutorAccountService->formatSelfDeletionBlockerMessage($tutorAccountService->getSelfDeletionBlockers($user))) {
             return back()->with('error', $blockerMessage);
         }
 
@@ -584,45 +605,6 @@ class TutorController extends Controller
 
         return redirect()->route('home')
             ->with('success', 'Your DigiLearn account and tutor profile have been permanently deleted.');
-    }
-
-    /**
-     * Validate password or Google OAuth DELETE confirmation before destructive tutor actions.
-     */
-    private function verifyDeletionConfirmation(Request $request, User $user): bool
-    {
-        if (!empty($user->google_id)) {
-            return strtoupper(trim((string) $request->input('confirm_text'))) === 'DELETE'
-                || ($request->filled('password') && Hash::check((string) $request->input('password'), (string) $user->password));
-        }
-
-        return $request->filled('password')
-            && Hash::check((string) $request->input('password'), (string) $user->password);
-    }
-
-    private function deletionConfirmationErrorMessage(User $user): string
-    {
-        return !empty($user->google_id)
-            ? 'Please type DELETE to confirm this action.'
-            : 'Incorrect password. Deletion was cancelled.';
-    }
-
-    private function formatSelfDeletionBlockerMessage(array $blockers): ?string
-    {
-        $activeBookings = (int) ($blockers['active_bookings'] ?? 0);
-        $pendingPayouts = (int) ($blockers['pending_payouts'] ?? 0);
-
-        if ($activeBookings > 0 && $pendingPayouts > 0) {
-            return "You cannot delete while you have {$activeBookings} active booking(s) and {$pendingPayouts} pending payout(s). Complete or cancel bookings and wait for payouts first.";
-        }
-        if ($activeBookings > 0) {
-            return "You cannot delete while you have {$activeBookings} pending or confirmed booking(s). Complete or cancel all active bookings first.";
-        }
-        if ($pendingPayouts > 0) {
-            return "You cannot delete while you have {$pendingPayouts} pending or processing payout request(s).";
-        }
-
-        return null;
     }
 
     /**
@@ -724,11 +706,9 @@ class TutorController extends Controller
             ->orderByRaw('start_time IS NULL, start_time ASC')
             ->get();
 
-        // Ensure every in-app booking has a provisioned VirtualClass room
+        // Ensure every booking has a provisioned VirtualClass room
         foreach ($upcomingBookings as $booking) {
-            if ($tutorProfile->scheduling_preference !== 'external' || $booking->isInternalClassroom() || $booking->start_time) {
-                $classroomService->provisionForBooking($booking);
-            }
+            $classroomService->provisionForBooking($booking);
         }
 
         $upcomingBookings->load('virtualClass');

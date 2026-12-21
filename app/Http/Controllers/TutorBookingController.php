@@ -67,21 +67,11 @@ class TutorBookingController extends Controller
 
         $request->validate([
             'start_time' => 'nullable|date',
-            'meeting_link' => 'nullable|url',
         ]);
 
         $updateData = [
             'status' => 'confirmed',
         ];
-
-        $tutorProfile = $user->tutorProfile;
-        $usesExternal = $tutorProfile
-            && $tutorProfile->scheduling_preference === 'external'
-            && $request->filled('meeting_link');
-
-        if ($usesExternal) {
-            $updateData['meeting_link'] = $request->meeting_link;
-        }
 
         if ($request->filled('start_time')) {
             $startTime = \Carbon\Carbon::parse($request->start_time);
@@ -91,13 +81,17 @@ class TutorBookingController extends Controller
 
         $booking->update($updateData);
 
-        if (!$usesExternal) {
-            $virtualClass = $this->classroomService->provisionForBooking($booking);
-            $virtualClass->update([
-                'start_time' => $booking->start_time ?? $virtualClass->start_time,
-                'end_time' => $booking->end_time ?? $virtualClass->end_time,
-                'status' => 'scheduled',
-                'is_active' => true,
+        $virtualClass = $this->classroomService->provisionForBooking($booking);
+        $virtualClass->update([
+            'start_time' => $booking->start_time ?? $virtualClass->start_time,
+            'end_time' => $booking->end_time ?? $virtualClass->end_time,
+            'status' => 'scheduled',
+            'is_active' => true,
+        ]);
+
+        if (!$booking->isInternalClassroom()) {
+            $booking->update([
+                'meeting_link' => route('dashboard.classroom.show', ['roomId' => $virtualClass->room_id]),
             ]);
         }
 

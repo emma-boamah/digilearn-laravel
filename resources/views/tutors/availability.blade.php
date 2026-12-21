@@ -6,7 +6,7 @@
 
 @section('filter-bar')
     <div class="tutor-filter-header">
-        <h2 class="tutor-filter-header-title" style="color: var(--text-main);">Weekly Availability & Hybrid Scheduling</h2>
+        <h2 class="tutor-filter-header-title" style="color: var(--text-main);">Weekly Availability &amp; Calendar</h2>
     </div>
 @endsection
 
@@ -20,24 +20,12 @@
 
         <!-- Scheduling Mode Banner -->
         <div style="background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-color); padding: 1.5rem; margin-bottom: 2rem; box-shadow: var(--shadow-sm);">
-            @if($tutorProfile->scheduling_preference === 'external')
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">
-                    <i class="fa-solid fa-arrow-up-right-from-square" style="color: #f59e0b; margin-right: 0.35rem;"></i> External Scheduling Active
-                </h3>
-                <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">
-                    Your primary scheduling method is <strong>external</strong> via: <a href="{{ $tutorProfile->scheduling_link }}" target="_blank" style="color: var(--secondary-blue); font-weight: 600;">{{ $tutorProfile->scheduling_link }}</a>
-                </p>
-                <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0;">
-                    <i class="fa-solid fa-lightbulb" style="color: #f59e0b; margin-right: 0.25rem;"></i> <strong>Tip:</strong> You can still set up in-app availability hours below as a complementary option. Students will see both options on your profile.
-                </p>
-            @else
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">
-                    <i class="fa-solid fa-calendar-check" style="color: var(--secondary-blue); margin-right: 0.35rem;"></i> DigiLearn In-App Calendar — Active
-                </h3>
-                <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0;">
-                    Students will book sessions directly through your weekly availability slots below. Set your recurring hours, block holidays, and DigiLearn handles the rest — timezone syncing, confirmations, and reminders.
-                </p>
-            @endif
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">
+                <i class="fa-solid fa-calendar-check" style="color: var(--secondary-blue); margin-right: 0.35rem;"></i> DigiLearn In-App Calendar &amp; Classroom — Active
+            </h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0;">
+                Students book sessions directly through your weekly availability slots below and join via DigiLearn's built-in Live Classroom. Set your recurring hours, block holidays, and DigiLearn handles confirmations and reminders.
+            </p>
         </div>
 
         <form action="{{ route('tutors.schedule.availability.store') }}" method="POST">

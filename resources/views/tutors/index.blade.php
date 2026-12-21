@@ -10,7 +10,7 @@
 @section('subjects-filter')
     <div class="subjects-filter">
         <span class="filter-label">Subjects:</span>
-        <a href="{{ route('tutors.index', request('search') ? ['search' => request('search')] : []) }}" class="subject-chip {{ !request('subject_id') ? 'active' : '' }}" style="text-decoration: none;">
+        <a href="{{ route('tutors.index', request('search') ? ['search' => request('search')] : []) }}" class="subject-chip {{ empty($selectedSubjectId) ? 'active' : '' }}" style="text-decoration: none;">
             <i class="fas fa-th-large"></i> All Subjects
         </a>
         @php
@@ -44,7 +44,7 @@
             ];
         @endphp
         @foreach($subjects as $subject)
-            <a href="{{ route('tutors.index', array_merge(['subject_id' => $subject->id], request('search') ? ['search' => request('search')] : [])) }}" class="subject-chip {{ request('subject_id') == $subject->id ? 'active' : '' }}" style="text-decoration: none;">
+            <a href="{{ route('tutors.index', array_merge(['subject' => $subject->obfuscated_id], request('search') ? ['search' => request('search')] : [])) }}" class="subject-chip {{ ($selectedSubjectId ?? null) === $subject->id ? 'active' : '' }}" style="text-decoration: none;">
                 <i class="{{ $subjectIcons[$subject->name] ?? 'fas fa-book-open' }}"></i> {{ $subject->name }}
             </a>
         @endforeach
@@ -521,8 +521,8 @@
     <!-- Search Bar (below hero) -->
     <div class="tutor-search-bar" style="padding: 1.25rem 2rem; background: var(--bg-surface); border-bottom: 1px solid var(--border-color);">
         <form method="GET" action="{{ route('tutors.index') }}" id="tutorSearchForm" style="position: relative; max-width: 640px; margin: 0 auto;">
-            @if(request('subject_id'))
-                <input type="hidden" name="subject_id" value="{{ request('subject_id') }}">
+            @if(!empty($selectedSubjectParam))
+                <input type="hidden" name="subject" value="{{ $selectedSubjectParam }}">
             @endif
             <div style="position: relative; display: flex; align-items: center;">
                 <i class="fas fa-search" style="position: absolute; left: 1.125rem; color: var(--gray-400); font-size: 0.95rem; pointer-events: none; z-index: 2;"></i>
@@ -535,7 +535,7 @@
                     style="width: 100%; padding: 0.8rem 3rem 0.8rem 2.75rem; border: 1.5px solid var(--gray-200); border-radius: 50px; font-size: 0.925rem; color: var(--text-main); background: var(--bg-surface); outline: none; transition: all 0.25s ease;"
                 >
                 @if(request('search'))
-                    <a href="{{ route('tutors.index', request('subject_id') ? ['subject_id' => request('subject_id')] : []) }}" 
+                    <a href="{{ route('tutors.index', !empty($selectedSubjectParam) ? ['subject' => $selectedSubjectParam] : []) }}" 
                        style="position: absolute; right: 1rem; color: var(--gray-400); font-size: 0.95rem; z-index: 2; transition: color 0.2s;"
                        onmouseover="this.style.color='var(--gray-700)'" onmouseout="this.style.color='var(--gray-400)'"
                        title="Clear search">
@@ -557,7 +557,7 @@
                         Showing results for "<strong>{{ request('search') }}</strong>"
                         <span style="color: var(--text-muted); margin-left: 0.25rem;">· {{ $tutors->total() }} {{ Str::plural('tutor', $tutors->total()) }} found</span>
                     </span>
-                    <a href="{{ route('tutors.index', request('subject_id') ? ['subject_id' => request('subject_id')] : []) }}" 
+                    <a href="{{ route('tutors.index', !empty($selectedSubjectParam) ? ['subject' => $selectedSubjectParam] : []) }}" 
                        style="margin-left: auto; font-size: 0.8rem; color: var(--secondary-blue); text-decoration: none; font-weight: 600; transition: opacity 0.2s;"
                        onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">
                         Clear

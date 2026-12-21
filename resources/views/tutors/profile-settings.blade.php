@@ -755,13 +755,16 @@
     .danger-modal-backdrop {
         position: fixed;
         inset: 0;
-        z-index: 1300;
+        width: 100vw;
+        height: 100dvh;
+        z-index: 2000;
         display: none;
         align-items: center;
         justify-content: center;
         padding: 1rem;
         background: rgba(15, 23, 42, 0.65);
         backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
     }
     .danger-modal-backdrop.open {
         display: flex;
@@ -943,28 +946,21 @@
                 </div>
 
                 <div class="profile-grid-2">
-                    <div class="profile-field">
+                    <div class="profile-field" style="margin-bottom: 0;">
                         <label class="profile-label">Intro Video URL (YouTube / Vimeo)</label>
                         <input type="url" name="intro_video_url" value="{{ old('intro_video_url', $tutorProfile->intro_video_url) }}" placeholder="https://www.youtube.com/watch?v=..." class="profile-input">
                     </div>
 
-                    <div class="profile-field">
-                        <label class="profile-label">Scheduling Preference</label>
-                        <select name="scheduling_preference" id="schedPrefSelect" class="profile-input">
-                            <option value="in_app" @selected(old('scheduling_preference', $tutorProfile->scheduling_preference) === 'in_app')>DigiLearn Calendar (Recommended)</option>
-                            <option value="external" @selected(old('scheduling_preference', $tutorProfile->scheduling_preference) === 'external')>External Link (Calendly etc.)</option>
-                        </select>
+                    <div class="profile-field" style="margin-bottom: 0;">
+                        <label class="profile-label">
+                            Admin Support Phone / WhatsApp
+                            <span style="font-weight: 500; color: var(--text-muted);">(Optional · Admin Only)</span>
+                        </label>
+                        <input type="tel" name="admin_support_phone" value="{{ old('admin_support_phone', $tutorProfile->admin_support_phone) }}" placeholder="e.g. +233 24 000 0000" class="profile-input">
+                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem;">
+                            Only visible to DigiLearn admins for urgent payout or booking support.
+                        </div>
                     </div>
-                </div>
-
-                <div id="externalLinkSettings" class="profile-field" style="{{ old('scheduling_preference', $tutorProfile->scheduling_preference) === 'external' ? '' : 'display: none;' }}">
-                    <label class="profile-label">External Scheduling URL</label>
-                    <input type="url" name="scheduling_link" id="schedLinkInput" value="{{ old('scheduling_link', $tutorProfile->scheduling_link) }}" placeholder="https://calendly.com/your-username" class="profile-input">
-                </div>
-
-                <div class="profile-field" style="margin-bottom: 0;">
-                    <label class="profile-label">Communication Handle</label>
-                    <input type="text" name="communication_handle" value="{{ old('communication_handle', $tutorProfile->communication_handle) }}" required class="profile-input">
                 </div>
 
                 <div class="profile-card-footer">
@@ -991,6 +987,7 @@
             </div>
             <p class="danger-card-sub">
                 Choose whether you want to stop tutoring on DigiLearn or permanently close your entire user account.
+                <a href="{{ route('account-deletion.show') }}" style="color: var(--secondary-blue); font-weight: 600; text-decoration: underline;">View deletion policy or submit a deletion request</a>.
             </p>
 
             @if($hasDeletionBlockers)
@@ -1342,29 +1339,7 @@
             togglePayoutFields();
         }
 
-        // 4. Scheduling preference toggle
-        const schedSelect = document.getElementById('schedPrefSelect');
-        const externalSettings = document.getElementById('externalLinkSettings');
-        const schedInput = document.getElementById('schedLinkInput');
-
-        function toggleSchedPref() {
-            if (!schedSelect) return;
-            if (schedSelect.value === 'external') {
-                externalSettings.style.display = '';
-                if (schedInput) schedInput.required = true;
-            } else {
-                externalSettings.style.display = 'none';
-                if (schedInput) {
-                    schedInput.required = false;
-                    schedInput.value = '';
-                }
-            }
-        }
-        if (schedSelect) {
-            schedSelect.addEventListener('change', toggleSchedPref);
-        }
-
-        // 5. Subjects picker, selected-only list & Undo toast
+        // 4. Subjects picker, selected-only list & Undo toast
         const addDrawer = document.getElementById('addSubjectDrawer');
         const toggleAddBtn = document.getElementById('toggleAddSubjectBtn');
         const closeAddBtn = document.getElementById('closeAddSubjectBtn');
@@ -1676,6 +1651,10 @@
         const deleteCancelBtn = document.getElementById('tutorDeleteModalCancel');
 
         if (deleteModal && deleteForm) {
+            if (deleteModal.parentElement !== document.body) {
+                document.body.appendChild(deleteModal);
+            }
+
             document.querySelectorAll('[data-open-delete-modal]').forEach((trigger) => {
                 trigger.addEventListener('click', () => {
                     deleteForm.action = trigger.dataset.action || '';
@@ -1693,10 +1672,18 @@
             deleteModal.addEventListener('click', (event) => {
                 if (event.target === deleteModal) deleteModal.classList.remove('open');
             });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && deleteModal.classList.contains('open')) {
+                    deleteModal.classList.remove('open');
+                }
+            });
         }
     });
 </script>
+@endsection
 
+@push('modals')
 <!-- Confirmation Modal for Tutor / Account Deletion -->
 <div id="tutorDeleteModal" class="danger-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tutorDeleteModalTitle">
     <div class="danger-modal">
@@ -1705,15 +1692,14 @@
         <form id="tutorDeleteForm" method="POST" action="{{ route('tutors.profile.destroyProfile') }}">
             @csrf
             @method('DELETE')
-            @if(!empty($user->google_id))
-                <div class="form-field">
-                    <label for="deleteConfirmText">Type <strong>DELETE</strong> to confirm</label>
-                    <input type="text" id="deleteConfirmText" name="confirm_text" placeholder="DELETE" required autocomplete="off">
-                </div>
-            @else
-                <div class="form-field">
-                    <label for="deleteConfirmPassword">Enter your account password to confirm</label>
-                    <input type="password" id="deleteConfirmPassword" name="password" placeholder="Current password" required autocomplete="current-password">
+            <div class="profile-field" style="margin-bottom: 0.85rem;">
+                <label class="profile-label" for="deleteConfirmText">Type <strong>DELETE</strong> to confirm</label>
+                <input type="text" id="deleteConfirmText" name="confirm_text" placeholder="DELETE" required autocomplete="off" class="profile-input">
+            </div>
+            @if(empty($user->google_id))
+                <div class="profile-field" style="margin-bottom: 0;">
+                    <label class="profile-label" for="deleteConfirmPassword">Enter your account password to confirm</label>
+                    <input type="password" id="deleteConfirmPassword" name="password" placeholder="Current password" required autocomplete="current-password" class="profile-input">
                 </div>
             @endif
             <div class="danger-modal-actions">
@@ -1723,4 +1709,4 @@
         </form>
     </div>
 </div>
-@endsection
+@endpush

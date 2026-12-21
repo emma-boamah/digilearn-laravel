@@ -110,7 +110,7 @@ class TutorDashboardTest extends TestCase
             'slug' => 'core-mathematics',
         ]);
 
-        // 1. Save Public Profile without payout fields
+        // 1. Save Public Profile without payout fields, communication_handle, or scheduling_preference
         $this->actingAs($this->tutorUser)
             ->put(route('tutors.profile.settings.update'), [
                 'section' => 'profile',
@@ -118,12 +118,25 @@ class TutorDashboardTest extends TestCase
                 'tagline' => 'Senior STEM Tutor',
                 'bio' => '10 years teaching physics and math.',
                 'qualifications' => 'Ph.D. Physics',
-                'scheduling_preference' => 'in_app',
-                'communication_handle' => 'kwame.mensah',
+                'admin_support_phone' => '+233 24 123 4567',
             ])
             ->assertRedirect(route('tutors.profile.settings', ['tab' => 'profile']));
 
-        $this->assertEquals('Dr. Kwame Mensah', $this->tutorUser->tutorProfile->fresh()->legal_name);
+        $freshProfile = $this->tutorUser->tutorProfile->fresh();
+        $this->assertEquals('Dr. Kwame Mensah', $freshProfile->legal_name);
+        $this->assertEquals('+233 24 123 4567', $freshProfile->admin_support_phone);
+        $this->assertEquals('in_app', $freshProfile->scheduling_preference);
+        $this->assertNull($freshProfile->scheduling_link);
+
+        // Optional admin support phone is NEVER leaked on public marketplace or tutor show pages
+        $this->actingAs($this->tutorUser)
+            ->get(route('tutors.index'))
+            ->assertOk()
+            ->assertDontSee('+233 24 123 4567');
+        $this->actingAs($this->tutorUser)
+            ->get(route('tutors.show', $this->tutorUser->obfuscated_tutor_id))
+            ->assertOk()
+            ->assertDontSee('+233 24 123 4567');
 
         // 2. Save Subjects & Rates independently without profile or payout fields
         $this->actingAs($this->tutorUser)
@@ -305,18 +318,31 @@ class TutorDashboardTest extends TestCase
             'is_primary' => true,
         ]);
 
-        // Marketplace card shows primary subject (Physics), +1 more, and Physics rate
+        // Marketplace card shows primary subject (Physics), +1 more, and Physics rate + obfuscated subject filter links
         $indexResponse = $this->actingAs($this->tutorUser)->get(route('tutors.index'));
         $indexResponse->assertStatus(200);
         $indexResponse->assertSee('Physics');
         $indexResponse->assertSee('+1 more');
         $indexResponse->assertSee('80.00');
+        $indexResponse->assertDontSee('subject_id=' . $math->id, false);
+        $this->assertMatchesRegularExpression(
+            '#/tutors\?subject=[A-Za-z0-9_-]+-core-mathematics#',
+            $indexResponse->getContent()
+        );
 
-        // Filtering by Core Mathematics highlights Core Mathematics + rate
-        $filteredResponse = $this->actingAs($this->tutorUser)->get(route('tutors.index', ['subject_id' => $math->id]));
+        // Filtering by encrypted + slugged Core Mathematics highlights Core Mathematics + rate
+        $filteredResponse = $this->actingAs($this->tutorUser)->get(route('tutors.index', ['subject' => $math->obfuscated_id]));
         $filteredResponse->assertStatus(200);
         $filteredResponse->assertSee('Core Mathematics');
         $filteredResponse->assertSee('45.00');
+
+        // Plain numeric subject IDs are rejected (anti-enumeration)
+        $this->actingAs($this->tutorUser)
+            ->get(route('tutors.index', ['subject_id' => $math->id]))
+            ->assertStatus(404);
+        $this->actingAs($this->tutorUser)
+            ->get(route('tutors.index', ['subject' => $math->id]))
+            ->assertStatus(404);
     }
 
     public function test_tutors_index_loads_twelve_per_batch_and_paginates_via_ajax()
@@ -378,8 +404,7 @@ class TutorDashboardTest extends TestCase
                 'id_type' => 'passport',
                 'id_document_file' => UploadedFile::fake()->image('passport.png', 200, 200),
                 'qualifications' => 'BSc Computer Engineering',
-                'scheduling_preference' => 'in_app',
-                'communication_handle' => 'ama.robotics',
+                'admin_support_phone' => '+233 20 555 0199',
                 'payout_method' => 'momo',
                 'payout_momo_network' => 'MTN',
                 'payout_momo_number' => '0244000111',
@@ -388,6 +413,13 @@ class TutorDashboardTest extends TestCase
                 ],
             ])
             ->assertRedirect(route('tutors.dashboard'));
+
+        $this->assertDatabaseHas('tutor_profiles', [
+            'user_id' => $applicant->id,
+            'admin_support_phone' => '+233 20 555 0199',
+            'scheduling_preference' => 'in_app',
+            'scheduling_link' => null,
+        ]);
 
         $this->assertDatabaseHas('subjects', [
             'name' => 'Robotics Engineering',
@@ -710,5 +742,71 @@ class TutorDashboardTest extends TestCase
         // DigiLearn curriculum routes remain guarded by subscription when subscriptions_enabled = true
         $this->actingAs($freeUser)->get(route('dashboard.digilearn'))
             ->assertRedirect(route('pricing'));
+    }
+
+    public function test_standard_profile_deletion_shares_blocker_checks_and_cleanup_with_tutor_deletion()
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        Storage::disk('public')->put('avatars/student-profile.png', 'avatar-bytes');
+        Storage::disk('local')->put('tutor-docs/student-tutor-id.pdf', 'pdf-bytes');
+
+        $subject = \App\Models\Subject::create([
+            'name' => 'Economics',
+            'status' => \App\Models\Subject::STATUS_APPROVED,
+        ]);
+
+        $studentTutor = User::factory()->create([
+            'password' => \Illuminate\Support\Facades\Hash::make('Secret123!'),
+            'avatar' => 'avatars/student-profile.png',
+            'is_superuser' => true,
+        ]);
+
+        $profile = TutorProfile::create([
+            'user_id' => $studentTutor->id,
+            'bio' => 'Economics tutor',
+            'qualifications' => 'BSc Economics',
+            'id_type' => 'ghana_card',
+            'id_document_path' => 'tutor-docs/student-tutor-id.pdf',
+            'payout_method' => 'momo',
+            'is_approved' => true,
+            'is_verified' => true,
+        ]);
+
+        $booking = \App\Models\Booking::create([
+            'student_id' => $studentTutor->id,
+            'tutor_id' => $this->tutorUser->id,
+            'subject_id' => $subject->id,
+            'credits_paid' => 45,
+            'status' => 'confirmed',
+        ]);
+
+        // Active student booking blocks self-deletion from /profile too
+        $this->actingAs($studentTutor)
+            ->delete(route('profile.destroy'), [
+                'confirm_text' => 'DELETE',
+                'password' => 'Secret123!',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $studentTutor->id, 'deleted_at' => null]);
+
+        // Once booking completes, standardized DELETE + password cleans up TutorProfile, files, and User
+        $booking->update(['status' => 'completed']);
+
+        $this->actingAs($studentTutor)
+            ->delete(route('profile.destroy'), [
+                'confirm_text' => 'DELETE',
+                'password' => 'Secret123!',
+            ])
+            ->assertRedirect(route('home'))
+            ->assertSessionHas('success');
+
+        $this->assertGuest();
+        $this->assertSoftDeleted('users', ['id' => $studentTutor->id]);
+        $this->assertDatabaseMissing('tutor_profiles', ['id' => $profile->id]);
+        Storage::disk('public')->assertMissing('avatars/student-profile.png');
+        Storage::disk('local')->assertMissing('tutor-docs/student-tutor-id.pdf');
     }
 }

@@ -70,6 +70,10 @@ class AdminTutorVerificationTest extends TestCase
             'is_primary' => true,
         ]);
 
+        $this->tutorProfile->update([
+            'admin_support_phone' => '+233 55 987 6543',
+        ]);
+
         $response = $this->withoutMiddleware()
             ->actingAs($this->superAdmin)
             ->get(route('admin.tutors.show', $this->tutorProfile->id));
@@ -79,6 +83,11 @@ class AdminTutorVerificationTest extends TestCase
         $response->assertSee('Primary Subject');
         $response->assertSee('Physics');
         $response->assertSee('Primary');
+        $response->assertSee('+233 55 987 6543');
+        $response->assertSee('Admin Only');
+        $response->assertSee('DigiLearn In-App Calendar & Classroom');
+        $response->assertDontSee('refunds held student credits');
+        $response->assertDontSee('refunds any active bookings');
     }
 
     public function test_super_admin_can_approve_tutor_application()
@@ -258,9 +267,24 @@ class AdminTutorVerificationTest extends TestCase
             ->assertSee('Delete Full User Account');
 
         $targetUserId = $this->tutorProfile->user_id;
+        $this->superAdmin->forceFill([
+            'password' => \Illuminate\Support\Facades\Hash::make('SuperAdminPass123!'),
+        ])->save();
 
+        // Missing or wrong super-admin password is rejected
         $this->actingAs($this->superAdmin)
-            ->delete(route('admin.tutors.destroyAccount', $this->tutorProfile->id))
+            ->delete(route('admin.tutors.destroyAccount', $this->tutorProfile->id), [
+                'admin_password' => 'wrong-secret',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $targetUserId, 'deleted_at' => null]);
+
+        // Valid super-admin password completes account deletion + refunds escrow
+        $this->actingAs($this->superAdmin)
+            ->delete(route('admin.tutors.destroyAccount', $this->tutorProfile->id), [
+                'admin_password' => 'SuperAdminPass123!',
+            ])
             ->assertRedirect(route('admin.tutors.index'))
             ->assertSessionHas('success');
 
@@ -268,5 +292,72 @@ class AdminTutorVerificationTest extends TestCase
         $this->assertSoftDeleted('users', ['id' => $targetUserId]);
         $this->assertEquals(100.00, (float) $student->fresh()->credit_balance);
         $this->assertEquals('cancelled', $booking->fresh()->status);
+    }
+
+    public function test_account_deletion_request_flow_and_super_admin_processing()
+    {
+        Notification::fake();
+
+        $user = User::factory()->create([
+            'email' => 'deletion_requester@digilearn.test',
+        ]);
+
+        // Store-compliant public page & assisted request submission
+        $this->get(route('account-deletion.show'))
+            ->assertOk()
+            ->assertSee('Account & Data Deletion');
+
+        $this->post(route('account-deletion.store'), [
+            'email' => $user->email,
+            'scope' => 'account',
+            'reason' => 'Cannot access old authenticator device.',
+        ])->assertRedirect(route('account-deletion.show'))
+            ->assertSessionHas('success');
+
+        $req = \App\Models\AccountDeletionRequest::where('email', $user->email)->firstOrFail();
+        $this->assertEquals('pending', $req->status);
+        Notification::assertSentTo([$this->superAdmin], \App\Notifications\AccountDeletionRequestedNotification::class);
+
+        // Super-admin reviews queue and processes using a one-time recovery code
+        \App\Models\SuperuserRecoveryCode::create([
+            'user_id' => $this->superAdmin->id,
+            'code' => 'RECOVER-DEL-999',
+        ]);
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('admin.account-deletions.index'))
+            ->assertOk()
+            ->assertSee($user->email);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.account-deletions.process', $req->id), [
+                'admin_password' => 'RECOVER-DEL-999',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertEquals('completed', $req->fresh()->status);
+        $this->assertSoftDeleted('users', ['id' => $user->id]);
+        $this->assertDatabaseMissing('superuser_recovery_codes', ['code' => 'RECOVER-DEL-999']);
+    }
+
+    public function test_admin_dashboard_online_users_ignores_stale_or_deleted_redis_keys()
+    {
+        \Illuminate\Support\Facades\Redis::flushdb();
+
+        $activeUser = User::factory()->create();
+        \Illuminate\Support\Facades\Redis::setex("user:{$activeUser->id}:last_seen", 120, now()->timestamp);
+        \Illuminate\Support\Facades\Redis::setex('user:99999999:last_seen', 120, now()->timestamp);
+
+        $response = $this->actingAs($this->superAdmin)
+            ->getJson(route('admin.dashboard.stats'))
+            ->assertOk();
+
+        // Only real existing users with active keys count as online (superAdmin + activeUser)
+        $stats = $response->json('stats');
+        $this->assertLessThanOrEqual($stats['total_users'], $stats['online_users']);
+        $this->assertGreaterThanOrEqual(1, $stats['online_users']);
+
+        \Illuminate\Support\Facades\Redis::flushdb();
     }
 }

@@ -74,6 +74,20 @@
                         <h4 class="text-xl font-bold text-gray-900 dark:text-white">{{ $tutorProfile->legal_name ?? $tutorProfile->user->name }}</h4>
                         <div class="text-sm text-blue-600 dark:text-blue-400 font-medium">{{ $tutorProfile->tagline ?? 'Tutor Applicant' }}</div>
                         <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ $tutorProfile->user->email }}</div>
+                        <div class="mt-2 inline-flex flex-wrap items-center gap-2 text-xs">
+                            <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-gray-700 text-slate-600 dark:text-gray-300 font-semibold">
+                                Admin Only
+                            </span>
+                            <span class="text-gray-700 dark:text-gray-200 font-medium">
+                                <i class="fab fa-whatsapp text-emerald-500 mr-1"></i>
+                                Support Phone / WhatsApp:
+                                @if($tutorProfile->admin_support_phone)
+                                    <strong>{{ $tutorProfile->admin_support_phone }}</strong>
+                                @else
+                                    <span class="text-gray-400 italic">Not provided</span>
+                                @endif
+                            </span>
+                        </div>
                     </div>
                 </div>
 
@@ -305,24 +319,14 @@
 
             <!-- Scheduling Mode -->
             <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 border-b border-gray-100 dark:border-gray-700 pb-3">Scheduling Preference</h3>
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 border-b border-gray-100 dark:border-gray-700 pb-3">Scheduling &amp; Classroom</h3>
                 <div class="text-sm">
                     <span class="text-xs text-gray-500 dark:text-gray-400 font-semibold uppercase">Calendar Type</span>
                     <div class="font-semibold text-gray-900 dark:text-white mt-1">
-                        @if($tutorProfile->scheduling_preference === 'external')
-                            <span class="inline-flex items-center gap-1.5">
-                                <i class="fas fa-external-link-alt text-amber-500"></i>
-                                External Link
-                            </span>
-                            @if($tutorProfile->scheduling_link)
-                                <a href="{{ $tutorProfile->scheduling_link }}" target="_blank" class="block text-xs text-blue-600 dark:text-blue-400 mt-1 hover:underline truncate">{{ $tutorProfile->scheduling_link }}</a>
-                            @endif
-                        @else
-                            <span class="inline-flex items-center gap-1.5">
-                                <i class="fas fa-calendar-check text-blue-500"></i>
-                                DigiLearn In-App Calendar
-                            </span>
-                        @endif
+                        <span class="inline-flex items-center gap-1.5">
+                            <i class="fas fa-calendar-check text-blue-500"></i>
+                            DigiLearn In-App Calendar &amp; Classroom
+                        </span>
                     </div>
                 </div>
             </div>
@@ -333,7 +337,7 @@
                     <i class="fas fa-exclamation-triangle"></i> Danger Zone
                 </h2>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
-                    Removing a tutor profile or user account automatically cancels any active bookings and refunds held student credits.
+                    Permanently remove this tutor's teaching profile or soft-delete their DigiLearn user account.
                 </p>
 
                 <div class="space-y-3">
@@ -342,7 +346,7 @@
                         data-admin-delete-trigger
                         data-form-id="adminDeleteTutorProfileForm"
                         data-modal-title="Delete Tutor Profile?"
-                        data-modal-desc="This removes {{ $tutorProfile->user->name ?? 'this tutor' }}'s tutor profile, subjects, availability, and verification files, and refunds any active bookings. Their DigiLearn user account stays active."
+                        data-modal-desc="This removes {{ $tutorProfile->user->name ?? 'this tutor' }}'s tutor profile, subjects, availability, and verification files. Their DigiLearn user account stays active."
                         data-btn-label="Delete Tutor Profile"
                         class="w-full px-4 py-2.5 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2"
                     >
@@ -358,8 +362,9 @@
                             type="button"
                             data-admin-delete-trigger
                             data-form-id="adminDeleteTutorAccountForm"
+                            data-requires-password="1"
                             data-modal-title="Delete Tutor Account & Profile?"
-                            data-modal-desc="Super-admin action: Permanently deletes {{ $tutorProfile->user->name ?? 'this tutor' }}'s tutor profile AND soft-deletes their DigiLearn user account, refunding any active bookings."
+                            data-modal-desc="Super-admin action: Permanently deletes {{ $tutorProfile->user->name ?? 'this tutor' }}'s tutor profile AND soft-deletes their DigiLearn user account."
                             data-btn-label="Delete User Account"
                             class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-sm"
                         >
@@ -368,6 +373,7 @@
                         <form id="adminDeleteTutorAccountForm" method="POST" action="{{ route('admin.tutors.destroyAccount', $tutorProfile->id) }}" class="hidden">
                             @csrf
                             @method('DELETE')
+                            <input type="hidden" name="admin_password" id="adminDeleteAccountPasswordHidden">
                         </form>
                     @endif
                 </div>
@@ -405,6 +411,37 @@
             <iframe id="docPdfPreview" class="hidden w-full h-[70vh] rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm" frameborder="0"></iframe>
             
             <video id="docVideoPreview" class="hidden max-h-[70vh] w-full rounded-lg" controls></video>
+        </div>
+    </div>
+</div>
+
+<!-- Admin Deletion Confirmation Modal -->
+<div id="adminDeleteConfirmModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-sm">
+    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-gray-700 p-6">
+        <h3 id="adminDeleteModalTitle" class="text-lg font-bold text-red-600 dark:text-red-400 mb-2">Confirm Deletion</h3>
+        <p id="adminDeleteModalDesc" class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-4"></p>
+        <div id="adminDeletePasswordWrap" class="hidden mb-4">
+            <label for="adminDeleteModalPasswordInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                Super-Admin Password or Recovery Code
+            </label>
+            <input
+                type="password"
+                id="adminDeleteModalPasswordInput"
+                autocomplete="current-password"
+                placeholder="Enter super-admin password or recovery code"
+                class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500"
+            >
+            <p id="adminDeleteModalPasswordError" class="hidden text-xs text-red-600 dark:text-red-400 mt-1">
+                Super-admin password or recovery code is required.
+            </p>
+        </div>
+        <div class="flex justify-end gap-3">
+            <button type="button" id="adminDeleteModalCancelBtn" class="px-4 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                Cancel
+            </button>
+            <button type="button" id="adminDeleteModalConfirmBtn" class="px-4 py-2 text-xs font-bold rounded-xl bg-red-600 hover:bg-red-700 text-white transition">
+                Delete
+            </button>
         </div>
     </div>
 </div>
@@ -462,52 +499,73 @@
         document.body.style.overflow = '';
     }
 
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') {
-            closeDocModal();
-            closeAdminDeleteModal();
+    document.addEventListener('DOMContentLoaded', function () {
+        let pendingAdminDeleteFormId = null;
+        let pendingAdminDeleteRequiresPassword = false;
+
+        const deleteModal = document.getElementById('adminDeleteConfirmModal');
+        const cancelBtn = document.getElementById('adminDeleteModalCancelBtn');
+        const confirmBtn = document.getElementById('adminDeleteModalConfirmBtn');
+
+        function closeAdminDeleteModal() {
+            const pwInput = document.getElementById('adminDeleteModalPasswordInput');
+            if (deleteModal) deleteModal.classList.add('hidden');
+            if (pwInput) pwInput.value = '';
+            pendingAdminDeleteFormId = null;
+            pendingAdminDeleteRequiresPassword = false;
         }
-    });
 
-    let pendingAdminDeleteFormId = null;
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                closeDocModal();
+                closeAdminDeleteModal();
+            }
+        });
 
-    function closeAdminDeleteModal() {
-        const modal = document.getElementById('adminDeleteConfirmModal');
-        if (modal) modal.classList.add('hidden');
-        pendingAdminDeleteFormId = null;
-    }
+        document.querySelectorAll('[data-admin-delete-trigger]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                pendingAdminDeleteFormId = btn.dataset.formId;
+                pendingAdminDeleteRequiresPassword = btn.dataset.requiresPassword === '1';
+                document.getElementById('adminDeleteModalTitle').textContent = btn.dataset.modalTitle || 'Confirm Deletion';
+                document.getElementById('adminDeleteModalDesc').textContent = btn.dataset.modalDesc || '';
+                if (confirmBtn) confirmBtn.textContent = btn.dataset.btnLabel || 'Delete';
 
-    document.querySelectorAll('[data-admin-delete-trigger]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            pendingAdminDeleteFormId = btn.dataset.formId;
-            document.getElementById('adminDeleteModalTitle').textContent = btn.dataset.modalTitle || 'Confirm Deletion';
-            document.getElementById('adminDeleteModalDesc').textContent = btn.dataset.modalDesc || '';
-            document.getElementById('adminDeleteModalConfirmBtn').textContent = btn.dataset.btnLabel || 'Delete';
-            document.getElementById('adminDeleteConfirmModal').classList.remove('hidden');
+                const pwWrap = document.getElementById('adminDeletePasswordWrap');
+                const pwInput = document.getElementById('adminDeleteModalPasswordInput');
+                const pwError = document.getElementById('adminDeleteModalPasswordError');
+                if (pwWrap) pwWrap.classList.toggle('hidden', !pendingAdminDeleteRequiresPassword);
+                if (pwInput) pwInput.value = '';
+                if (pwError) pwError.classList.add('hidden');
+
+                if (deleteModal) deleteModal.classList.remove('hidden');
+            });
+        });
+
+        cancelBtn?.addEventListener('click', closeAdminDeleteModal);
+        deleteModal?.addEventListener('click', (e) => {
+            if (e.target === deleteModal) {
+                closeAdminDeleteModal();
+            }
+        });
+
+        confirmBtn?.addEventListener('click', () => {
+            if (!pendingAdminDeleteFormId) return;
+
+            if (pendingAdminDeleteRequiresPassword) {
+                const pwInput = document.getElementById('adminDeleteModalPasswordInput');
+                const pwError = document.getElementById('adminDeleteModalPasswordError');
+                const secret = pwInput ? pwInput.value.trim() : '';
+                if (!secret) {
+                    if (pwError) pwError.classList.remove('hidden');
+                    pwInput?.focus();
+                    return;
+                }
+                const hiddenField = document.getElementById('adminDeleteAccountPasswordHidden');
+                if (hiddenField) hiddenField.value = secret;
+            }
+
+            document.getElementById(pendingAdminDeleteFormId)?.submit();
         });
     });
-
-    document.getElementById('adminDeleteModalCancelBtn')?.addEventListener('click', closeAdminDeleteModal);
-    document.getElementById('adminDeleteModalConfirmBtn')?.addEventListener('click', () => {
-        if (pendingAdminDeleteFormId) {
-            document.getElementById(pendingAdminDeleteFormId)?.submit();
-        }
-    });
 </script>
-
-<!-- Admin Deletion Confirmation Modal -->
-<div id="adminDeleteConfirmModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-sm">
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-gray-700 p-6">
-        <h3 id="adminDeleteModalTitle" class="text-lg font-bold text-red-600 dark:text-red-400 mb-2">Confirm Deletion</h3>
-        <p id="adminDeleteModalDesc" class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-5"></p>
-        <div class="flex justify-end gap-3">
-            <button type="button" id="adminDeleteModalCancelBtn" class="px-4 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                Cancel
-            </button>
-            <button type="button" id="adminDeleteModalConfirmBtn" class="px-4 py-2 text-xs font-bold rounded-xl bg-red-600 hover:bg-red-700 text-white transition">
-                Delete
-            </button>
-        </div>
-    </div>
-</div>
 @endsection

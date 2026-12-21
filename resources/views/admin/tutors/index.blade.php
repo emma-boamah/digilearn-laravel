@@ -9,7 +9,10 @@
             <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Tutor Applications</h1>
             <p class="text-sm text-gray-500 dark:text-gray-400">Review and verify tutor applications before granting active platform privileges.</p>
         </div>
-        <div class="flex gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ route('admin.account-deletions.index') }}" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5 transition">
+                <i class="fas fa-user-times"></i> Deletion Requests
+            </a>
             <span class="bg-amber-100 text-amber-800 text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1">
                 <i class="fas fa-clock"></i> {{ $pendingCount }} Pending Verification
             </span>

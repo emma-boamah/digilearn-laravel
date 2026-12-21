@@ -26,6 +26,7 @@ class TutorProfile extends Model
         'certificates_path',
         'test_video_path',
         'communication_handle',
+        'admin_support_phone',
         'payout_method',
         'payout_momo_network',
         'payout_momo_number',
