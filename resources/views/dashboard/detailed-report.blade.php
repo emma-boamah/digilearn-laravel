@@ -696,8 +696,8 @@
         @foreach($canonicalGrades as $grade)
         @php
         $isActive = $grade === $foundCanonical;
-        $isUnlocked = in_array($grade, $unlockedGrades);
-        $isUserActualGrade = strcasecmp($grade, auth()->user()->grade) === 0;
+        $isUnlocked = true; // Option C: all grades accessible
+        $isUserActualGrade = strcasecmp($grade, auth()->user()?->grade ?? '') === 0;
 
         $displayGrade = $isUserActualGrade ? $grade . ' (Current)' : $grade;
         @endphp

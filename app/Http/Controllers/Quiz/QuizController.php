@@ -19,6 +19,7 @@ use App\Models\UserProgress;
 use App\Models\QuizRating;
 use App\Services\SubscriptionAccessService;
 use App\Services\UrlObfuscator;
+use App\Services\LearningHistoryService;
 use App\Services\Quiz\QuizAutomatedGradingService;
 
 class QuizController extends Controller
@@ -614,6 +615,16 @@ class QuizController extends Controller
                 'quiz_id' => $quizId,
                 'error' => $e->getMessage(),
             ]);
+        }
+
+        // Sync unified UserProgress aggregates (non-blocking)
+        try {
+            app(LearningHistoryService::class)->syncProgressFromQuizGrade(
+                Auth::id(),
+                $quiz['grade_level'] ?? null
+            );
+        } catch (\Exception $e) {
+            Log::warning('Progress sync failed for essay quiz (non-blocking)', ['error' => $e->getMessage()]);
         }
 
         return redirect()->route('quiz.results', [
@@ -1634,6 +1645,12 @@ class QuizController extends Controller
                 ->whereNull('quiz_attempt_id')
                 ->where('created_at', '>=', now()->subHour())
                 ->update(['quiz_attempt_id' => $attempt->id]);
+
+            // Sync unified UserProgress aggregates (non-blocking)
+            app(LearningHistoryService::class)->syncProgressFromQuizGrade(
+                $currentUserId,
+                $quiz?->grade_level
+            );
 
         } catch (\Illuminate\Database\QueryException $e) {
             Log::error('Database error saving quiz attempt', [
