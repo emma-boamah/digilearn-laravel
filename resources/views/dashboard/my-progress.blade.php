@@ -633,17 +633,428 @@
             display: none;
         }
     }
+
+    /* ── Top View Switcher (Overview / Learning History) ── */
+    .progress-header-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .progress-header-bar .progress-page-title {
+        margin-bottom: 0;
+    }
+
+    .view-switcher {
+        display: inline-flex;
+        background: var(--bg-main);
+        border: 1px solid var(--gray-200);
+        padding: 0.25rem;
+        border-radius: 0.75rem;
+        gap: 0.25rem;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .view-tab-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.5rem 1rem;
+        border-radius: 0.55rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--gray-600);
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+
+    .view-tab-link:hover {
+        color: var(--app-blue);
+    }
+
+    .view-tab-link.active {
+        background: var(--app-blue);
+        color: #ffffff;
+    }
+
+    .tab-count-pill {
+        font-size: 0.72rem;
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.22);
+    }
+
+    .view-tab-link:not(.active) .tab-count-pill {
+        background: var(--gray-100);
+        color: var(--gray-700);
+    }
+
+    /* ── Learning History Filter & Cards ── */
+    .history-filters-card {
+        background: var(--bg-main);
+        border-radius: 1rem;
+        padding: 1.25rem;
+        border: 1px solid var(--gray-200);
+        box-shadow: var(--shadow-sm);
+        margin-bottom: 1.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .history-filter-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+    }
+
+    .history-pill {
+        padding: 0.42rem 0.9rem;
+        border-radius: 999px;
+        border: 1px solid var(--gray-200);
+        background: var(--white);
+        color: var(--gray-700);
+        font-size: 0.82rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+
+    .history-pill:hover {
+        border-color: var(--app-blue);
+        color: var(--app-blue);
+    }
+
+    .history-pill.active {
+        background: var(--app-blue);
+        border-color: var(--app-blue);
+        color: #ffffff;
+    }
+
+    .history-search-form {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+    }
+
+    .history-search-input {
+        padding: 0.45rem 0.85rem;
+        border: 1px solid var(--gray-200);
+        border-radius: 0.55rem;
+        font-size: 0.85rem;
+        background: var(--white);
+        color: var(--gray-900);
+        min-width: 210px;
+    }
+
+    .history-search-btn {
+        padding: 0.45rem 0.9rem;
+        border-radius: 0.55rem;
+        border: none;
+        background: var(--app-blue);
+        color: #ffffff;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .history-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+        gap: 1.25rem;
+        margin-bottom: 2rem;
+    }
+
+    .history-card {
+        background: var(--bg-main);
+        border-radius: 1rem;
+        border: 1px solid var(--gray-200);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .history-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+    }
+
+    .history-card-body {
+        padding: 1.25rem;
+    }
+
+    .history-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.65rem;
+    }
+
+    .history-type-badge {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+    }
+
+    .history-type-badge.lesson {
+        background: rgba(38, 119, 184, 0.12);
+        color: var(--app-blue);
+    }
+
+    .history-type-badge.quiz {
+        background: rgba(225, 30, 45, 0.12);
+        color: #e11e2d;
+    }
+
+    .history-status-pill {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+    }
+
+    .history-status-pill.completed {
+        background: rgba(16, 185, 129, 0.14);
+        color: #059669;
+    }
+
+    .history-status-pill.in_progress {
+        background: rgba(245, 158, 11, 0.15);
+        color: #d97706;
+    }
+
+    .history-card-title {
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--gray-900);
+        margin-bottom: 0.35rem;
+        line-height: 1.35;
+    }
+
+    .history-card-meta {
+        font-size: 0.8rem;
+        color: var(--gray-500);
+        margin-bottom: 0.9rem;
+    }
+
+    .history-card-footer {
+        padding: 0.85rem 1.25rem;
+        background: var(--gray-50);
+        border-top: 1px solid var(--gray-100);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-size: 0.8rem;
+        color: var(--gray-600);
+    }
+
+    .history-action-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.42rem 0.85rem;
+        border-radius: 0.5rem;
+        background: var(--app-blue);
+        color: #ffffff;
+        font-weight: 600;
+        font-size: 0.8rem;
+        text-decoration: none;
+    }
+
+    .history-action-link:hover {
+        background: var(--app-blue-dark);
+        color: #ffffff;
+    }
+
+    .history-secondary-link {
+        color: var(--app-blue);
+        font-weight: 600;
+        text-decoration: none;
+        margin-right: 0.65rem;
+    }
+
+    .history-empty-box {
+        background: var(--bg-main);
+        border: 1px solid var(--gray-200);
+        border-radius: 1rem;
+        padding: 3rem 1.5rem;
+        text-align: center;
+        margin-bottom: 2rem;
+    }
 </style>
 @endpush
 
 @section('content')
 <div class="progress-page">
 
-    <h1 class="progress-page-title">My Progress Dashboard</h1>
+    <div class="progress-header-bar">
+        <h1 class="progress-page-title">Progress &amp; Learning History</h1>
 
+        <div class="view-switcher">
+            <a href="{{ route('dashboard.my-progress', ['tab' => 'overview']) }}"
+               class="view-tab-link {{ ($activeTab ?? 'overview') !== 'history' ? 'active' : '' }}">
+                <i class="fas fa-chart-line"></i>
+                <span>Progress Overview</span>
+            </a>
+            <a href="{{ route('dashboard.my-progress', ['tab' => 'history']) }}"
+               class="view-tab-link {{ ($activeTab ?? 'overview') === 'history' ? 'active' : '' }}">
+                <i class="fas fa-history"></i>
+                <span>Learning History</span>
+                <span class="tab-count-pill">{{ $historyStats['total_items'] ?? 0 }}</span>
+            </a>
+        </div>
+    </div>
+
+    @if(($activeTab ?? 'overview') === 'history')
+        {{-- Unified Learning History Summary Stats --}}
+        <div class="metrics-grid">
+            <div class="metric-tile">
+                <div class="metric-icon icon-lessons"><i class="fas fa-layer-group"></i></div>
+                <div>
+                    <div class="metric-label">Total Activities</div>
+                    <div class="metric-value">{{ $historyStats['total_items'] ?? 0 }}</div>
+                </div>
+            </div>
+            <div class="metric-tile">
+                <div class="metric-icon icon-score"><i class="fas fa-check-double"></i></div>
+                <div>
+                    <div class="metric-label">Completed / Passed</div>
+                    <div class="metric-value">{{ $historyStats['completed_items'] ?? 0 }}</div>
+                </div>
+            </div>
+            <div class="metric-tile">
+                <div class="metric-icon icon-time"><i class="fas fa-clock"></i></div>
+                <div>
+                    <div class="metric-label">Total Learning Time</div>
+                    <div class="metric-value">{{ $historyStats['total_time_formatted'] ?? '0m' }}</div>
+                </div>
+            </div>
+            <div class="metric-tile">
+                <div class="metric-icon icon-streak"><i class="fas fa-award"></i></div>
+                <div>
+                    <div class="metric-label">Quiz Average</div>
+                    <div class="metric-value">{{ $historyStats['avg_quiz_score'] ?? 0 }}%</div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Unified Learning History Filters --}}
+        <div class="history-filters-card">
+            <div class="history-filter-pills">
+                <a href="{{ route('dashboard.my-progress', ['tab' => 'history', 'filter' => 'all', 'type' => $type ?? 'all', 'search' => $search ?? null]) }}"
+                   class="history-pill {{ ($filter ?? 'all') === 'all' ? 'active' : '' }}">All</a>
+                <a href="{{ route('dashboard.my-progress', ['tab' => 'history', 'filter' => 'in_progress', 'type' => $type ?? 'all', 'search' => $search ?? null]) }}"
+                   class="history-pill {{ ($filter ?? 'all') === 'in_progress' ? 'active' : '' }}">In Progress</a>
+                <a href="{{ route('dashboard.my-progress', ['tab' => 'history', 'filter' => 'completed', 'type' => $type ?? 'all', 'search' => $search ?? null]) }}"
+                   class="history-pill {{ ($filter ?? 'all') === 'completed' ? 'active' : '' }}">Completed</a>
+
+                <span style="width: 1px; height: 20px; background: var(--gray-200); margin: 0 0.25rem;"></span>
+
+                <a href="{{ route('dashboard.my-progress', ['tab' => 'history', 'filter' => $filter ?? 'all', 'type' => 'all', 'search' => $search ?? null]) }}"
+                   class="history-pill {{ ($type ?? 'all') === 'all' ? 'active' : '' }}">All Types</a>
+                <a href="{{ route('dashboard.my-progress', ['tab' => 'history', 'filter' => $filter ?? 'all', 'type' => 'lesson', 'search' => $search ?? null]) }}"
+                   class="history-pill {{ ($type ?? 'all') === 'lesson' ? 'active' : '' }}">Lessons ({{ $historyStats['lesson_count'] ?? 0 }})</a>
+                <a href="{{ route('dashboard.my-progress', ['tab' => 'history', 'filter' => $filter ?? 'all', 'type' => 'quiz', 'search' => $search ?? null]) }}"
+                   class="history-pill {{ ($type ?? 'all') === 'quiz' ? 'active' : '' }}">Quizzes ({{ $historyStats['quiz_count'] ?? 0 }})</a>
+            </div>
+
+            <form method="GET" action="{{ route('dashboard.my-progress') }}" class="history-search-form">
+                <input type="hidden" name="tab" value="history">
+                <input type="hidden" name="filter" value="{{ $filter ?? 'all' }}">
+                <input type="hidden" name="type" value="{{ $type ?? 'all' }}">
+                <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Search lessons or quizzes..." class="history-search-input">
+                <button type="submit" class="history-search-btn">Search</button>
+            </form>
+        </div>
+
+        {{-- Unified Learning History Cards --}}
+        @if(isset($historyItems) && $historyItems->count() > 0)
+            <div class="history-grid">
+                @foreach($historyItems as $item)
+                <div class="history-card">
+                    <div class="history-card-body">
+                        <div class="history-card-top">
+                            <span class="history-type-badge {{ $item['type'] }}">{{ $item['type_label'] }}</span>
+                            <span class="history-status-pill {{ $item['status'] }}">{{ $item['status_label'] }}</span>
+                        </div>
+                        <div class="history-card-title">{{ $item['title'] }}</div>
+                        <div class="history-card-meta">
+                            {{ $item['subject'] }}
+                            @if(!empty($item['level']))
+                                • {{ $item['level'] }}
+                            @endif
+                            @if($item['type'] === 'quiz' && $item['attempt_number'])
+                                • Attempt #{{ $item['attempt_number'] }}
+                            @endif
+                        </div>
+
+                        @if($item['type'] === 'lesson')
+                            <div class="stat-label-flex">
+                                <span class="stat-label">Watch Progress</span>
+                                <span class="stat-value">{{ $item['progress_percentage'] }}%</span>
+                            </div>
+                            <div class="mini-progress-bar">
+                                <div class="mini-progress-fill" style="width: {{ min(100, $item['progress_percentage']) }}%; background: {{ $item['status'] === 'completed' ? 'var(--success-green)' : 'var(--app-blue)' }};"></div>
+                            </div>
+                        @else
+                            <div class="stat-label-flex">
+                                <span class="stat-label">Quiz Score</span>
+                                <span class="stat-value">{{ $item['score_percentage'] }}%</span>
+                            </div>
+                            <div class="mini-progress-bar">
+                                <div class="mini-progress-fill" style="width: {{ min(100, $item['score_percentage']) }}%; background: {{ $item['passed'] ? 'var(--success-green)' : '#f59e0b' }};"></div>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="history-card-footer">
+                        <div>
+                            <div>{{ $item['time_spent_formatted'] }} spent</div>
+                            <div style="font-size: 0.72rem; color: var(--gray-400);">
+                                {{ $item['activity_at'] ? $item['activity_at']->diffForHumans() : 'Recently' }}
+                            </div>
+                        </div>
+                        <div>
+                            @if(!empty($item['retake_url']))
+                                <a href="{{ $item['retake_url'] }}" class="history-secondary-link">Retake</a>
+                            @endif
+                            <a href="{{ $item['action_url'] }}" class="history-action-link">{{ $item['action_label'] }}</a>
+                        </div>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+
+            @if($historyItems->hasPages())
+                <div style="margin-bottom: 2rem; display: flex; justify-content: center;">
+                    {{ $historyItems->links() }}
+                </div>
+            @endif
+        @else
+            <div class="history-empty-box">
+                <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--gray-900); margin-bottom: 0.4rem;">No learning history yet</h3>
+                <p style="color: var(--gray-500); margin-bottom: 1.25rem;">Watch a lesson video or complete a quiz and your progress timeline will appear here automatically.</p>
+                <a href="{{ route('dashboard.digilearn') }}" class="history-action-link">Explore Lessons</a>
+            </div>
+        @endif
+    @else
     {{-- Hero Progress Section --}}
     <div class="hero-section">
-        <div class="hero-badge">Active Level</div>
+        <div class="hero-badge">Active Level Group</div>
         <div class="hero-content-flex">
             <div class="hero-text">
                 @php
@@ -655,20 +1066,8 @@
                 @endphp
                 <h2 class="hero-title">{{ $levelDisplayName }}</h2>
                 <p class="hero-subtitle">
-                    You're making great progress! Keep going to progress to
-                    {{ $progressionStatus['next_level'] ? ucwords(str_replace('-', ' ',
-                    $progressionStatus['next_level'])) . ' level.' : 'the next level.' }}
+                    Track your lessons, quiz scores, and learning time across grades — all grade levels are open to explore at your own pace.
                 </p>
-
-                @if($progressionStatus['eligible'])
-                <div class="progression-action">
-                    <button id="btnPromote" class="btn-promote" data-level="{{ $currentLevel }}">
-                        <i class="fas fa-graduation-cap"></i>
-                        <span>Progress to Next Level</span>
-                        <i class="fas fa-spinner fa-spin promote-loading"></i>
-                    </button>
-                </div>
-                @endif
             </div>
 
             <div class="hero-progress-wrapper">
@@ -719,17 +1118,14 @@
         </div>
     </div>
 
-    {{-- Grade Navigation Tabs --}}
+    {{-- Grade Navigation Tabs (Option C: all grades accessible) --}}
     <div class="report-tabs">
         @foreach($canonicalGrades as $grade)
         @php
-        $isUnlocked = in_array($grade, $unlockedGrades);
-        $isUserGrade = strcasecmp($grade, auth()->user()->grade) === 0;
+        $isUserGrade = strcasecmp($grade, auth()->user()?->grade ?? '') === 0;
         @endphp
-        <a href="{{ $isUnlocked ? route('dashboard.digilearn', ['grade' => $grade]) : '#' }}"
-            class="report-tab {{ $isUnlocked ? '' : 'locked' }} {{ $isUserGrade ? 'active' : '' }}" {!! $isUnlocked ? ''
-            : 'title="Locked"' !!}>
-            @if(!$isUnlocked) <i class="fas fa-lock"></i> @endif
+        <a href="{{ route('dashboard.digilearn', ['grade' => $grade]) }}"
+            class="report-tab {{ $isUserGrade ? 'active' : '' }}">
             {{ $grade }}
         </a>
         @endforeach
@@ -744,12 +1140,8 @@
     <div class="grades-panel">
         @foreach($gradeStats as $grade => $stats)
         @php
-        $isUnlocked = in_array($grade, $unlockedGrades);
-        $statusClass = $stats['is_completed'] ? 'completed' : ($stats['is_in_progress'] ? 'in-progress' : 'locked');
-        if (!$isUnlocked) $statusClass = 'locked';
-
-        $statusLabel = $stats['is_completed'] ? 'Completed' : ($stats['is_in_progress'] ? 'In Progress' : 'Locked');
-        if (!$isUnlocked) $statusLabel = 'Locked';
+        $statusClass = $stats['is_completed'] ? 'completed' : ($stats['is_in_progress'] ? 'in-progress' : 'in-progress');
+        $statusLabel = $stats['is_completed'] ? 'Completed' : ($stats['is_in_progress'] ? 'In Progress' : 'Ready to Start');
 
         $subtitles = [
         'Grade 4' => 'Lower Transition',
@@ -763,14 +1155,12 @@
         'Grade 9' => 'Final JHS',
         ];
         $subtitle = $subtitles[$grade] ?? '';
-        $isUnlocked = in_array($grade, $unlockedGrades);
         @endphp
-        <a href="{{ $isUnlocked ? route('dashboard.digilearn', ['grade' => $grade]) : '#' }}"
-            class="grade-col {{ $statusClass }} grade-card-locked" @if(!$isUnlocked) title="Locked" @endif>
+        <a href="{{ route('dashboard.digilearn', ['grade' => $grade]) }}"
+            class="grade-col {{ $statusClass }} grade-card-locked">
             <div class="grade-card-header">
                 <div>
                     <div class="grade-name">
-                        @if(!$isUnlocked) <i class="fas fa-lock grade-name-i"></i> @endif
                         {{ $grade }}
                     </div>
                     @if($subtitle)
@@ -855,6 +1245,40 @@
         @endforeach
     </div>
 
+    {{-- Recent Learning History Preview --}}
+    <div class="section-header">
+        <h2 class="section-title">Recent Learning History</h2>
+        <a href="{{ route('dashboard.my-progress', ['tab' => 'history']) }}" class="view-report-link">View All History &rarr;</a>
+    </div>
+
+    @if(isset($historyItems) && $historyItems->count() > 0)
+        <div class="history-grid">
+            @foreach($historyItems->take(4) as $item)
+            <div class="history-card">
+                <div class="history-card-body">
+                    <div class="history-card-top">
+                        <span class="history-type-badge {{ $item['type'] }}">{{ $item['type_label'] }}</span>
+                        <span class="history-status-pill {{ $item['status'] }}">{{ $item['status_label'] }}</span>
+                    </div>
+                    <div class="history-card-title">{{ $item['title'] }}</div>
+                    <div class="history-card-meta">{{ $item['subject'] }} @if(!empty($item['level'])) • {{ $item['level'] }} @endif</div>
+                    <div class="mini-progress-bar">
+                        <div class="mini-progress-fill" style="width: {{ min(100, $item['type'] === 'lesson' ? $item['progress_percentage'] : $item['score_percentage']) }}%; background: var(--app-blue);"></div>
+                    </div>
+                </div>
+                <div class="history-card-footer">
+                    <span>{{ $item['activity_at'] ? $item['activity_at']->diffForHumans() : 'Recently' }}</span>
+                    <a href="{{ $item['action_url'] }}" class="history-action-link">{{ $item['action_label'] }}</a>
+                </div>
+            </div>
+            @endforeach
+        </div>
+    @else
+        <div class="history-empty-box" style="padding: 2rem 1.5rem;">
+            <p style="color: var(--gray-500); margin: 0;">Start watching lessons or taking quizzes to populate your learning history.</p>
+        </div>
+    @endif
+
     {{-- Learning Pathway --}}
     <div class="pathway-section">
         <div class="section-title">Learning Pathway</div>
@@ -875,71 +1299,30 @@
                 @foreach($allLevels as $levelItem)
                 @php
                 $itemIndex = $levelOrder[$levelItem['id']];
-                $isCompleted = $itemIndex < $currentIndex; $isCurrent=$levelItem['id']===$currentLevel;
-                    $isFutureLast=$levelItem['id']==='shs' && !$isCurrent && !$isCompleted; $stepClass=$isCompleted
-                    ? 'completed' : ($isCurrent ? 'active' : ($isFutureLast ? 'future' : 'milestone' ));
-                    $statusText=$isCompleted ? 'Completed' : ($isCurrent ? 'Current Level' : ($isFutureLast ? 'Future'
-                    : 'Next Milestone' )); if ($isCompleted) $icon='fas fa-check' ; elseif ($isCurrent)
-                    $icon='fas fa-book-open' ; elseif ($levelItem['id']==='jhs' ) $icon='fas fa-bolt' ; else
-                    $icon='fas fa-flask' ; @endphp <div class="pathway-step {{ $stepClass }}">
+                $isCompleted = $itemIndex < $currentIndex;
+                $isCurrent = $levelItem['id'] === $currentLevel;
+                $isFutureLast = $levelItem['id'] === 'shs' && !$isCurrent && !$isCompleted;
+                $stepClass = $isCompleted ? 'completed' : ($isCurrent ? 'active' : ($isFutureLast ? 'future' : 'milestone'));
+                $statusText = $isCompleted ? 'Completed' : ($isCurrent ? 'Current Level' : ($isFutureLast ? 'Future' : 'Next Milestone'));
+                if ($isCompleted) {
+                    $icon = 'fas fa-check';
+                } elseif ($isCurrent) {
+                    $icon = 'fas fa-book-open';
+                } elseif ($levelItem['id'] === 'jhs') {
+                    $icon = 'fas fa-bolt';
+                } else {
+                    $icon = 'fas fa-flask';
+                }
+                @endphp
+                <div class="pathway-step {{ $stepClass }}">
                     <div class="step-icon"><i class="{{ $icon }}"></i></div>
                     <div class="step-title">{{ $levelItem['title'] }}</div>
                     <div class="step-status">{{ $statusText }}</div>
+                </div>
+                @endforeach
             </div>
-            @endforeach
         </div>
     </div>
+    @endif
 </div>
-
-</div>
-@section('scripts')
-<script nonce="{{ request()->attributes->get('csp_nonce') }}">
-    document.addEventListener('DOMContentLoaded', function () {
-        const btnPromote = document.getElementById('btnPromote');
-        if (btnPromote) {
-            btnPromote.addEventListener('click', function () {
-                const level = this.getAttribute('data-level');
-                const loading = this.querySelector('.promote-loading');
-                const btnText = this.querySelector('span');
-
-                if (confirm('Congratulations! You are eligible for the next level. Would you like to progress now?')) {
-                    // Show loading
-                    loading.style.display = 'inline-block';
-                    this.disabled = true;
-                    btnText.textContent = 'Promoting...';
-
-                    const url = "{{ route('dashboard.progress.check', ['level' => ':level']) }}".replace(':level', level);
-                    fetch(url, {
-                        method: 'GET',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'Accept': 'application/json'
-                        }
-                    })
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.success) {
-                                // Show success message and reload
-                                alert(data.message || 'Congratulations! You have been promoted to the next level.');
-                                window.location.reload();
-                            } else {
-                                alert(data.message || 'Progression check completed, but no changes were made.');
-                                loading.style.display = 'none';
-                                this.disabled = false;
-                                btnText.textContent = 'Progress to Next Level';
-                            }
-                        })
-                        .catch(error => {
-                            console.error('Error:', error);
-                            alert('An error occurred while processing your progression. Please try again later.');
-                            loading.style.display = 'none';
-                            this.disabled = false;
-                            btnText.textContent = 'Progress to Next Level';
-                        });
-                }
-            });
-        }
-    });
-</script>
-@endsection
 @endsection

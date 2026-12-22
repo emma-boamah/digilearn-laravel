@@ -558,9 +558,11 @@ Route::middleware(['auth'])->group(function () {
             Route::delete('/dashboard/lesson/{videoId}/user-notes', [DashboardController::class, 'deleteUserNotes'])->name('dashboard.lesson.user-notes.delete');
             Route::get('/dashboard/user-notes', [DashboardController::class, 'getAllUserNotes'])->name('dashboard.user-notes.all');
 
-            // Saved & Progress
+            // Saved & Unified Progress / Learning History
             Route::get('/dashboard/saved-lessons', [DashboardController::class, 'savedLessons'])->name('dashboard.saved-lessons');
             Route::get('/dashboard/my-progress', [ProgressController::class, 'index'])->name('dashboard.my-progress');
+            Route::get('/dashboard/learning-history', [ProgressController::class, 'history'])->name('dashboard.learning-history');
+            Route::get('/dashboard/my-projects', [ProjectController::class, 'index'])->name('dashboard.my-projects');
             Route::get('/dashboard/detailed-report/{grade?}', [ProgressController::class, 'detailedReport'])->name('dashboard.detailed-report');
             Route::middleware(['decode.obfuscated'])->group(
                 function () {
@@ -571,17 +573,6 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/dashboard/progress/check/{level}', [ProgressController::class, 'checkProgression'])->name('dashboard.progress.check');
             Route::post('/dashboard/progress/manual/{userId}/{toLevel}', [ProgressController::class, 'manualProgression'])->name('dashboard.progress.manual');
             Route::post('/dashboard/my-progress/refresh', [ProgressController::class, 'refreshRecentLessons'])->name('dashboard.my-progress.refresh');
-
-            // Projects
-            Route::get('/dashboard/my-projects', [ProjectController::class, 'index'])->name('dashboard.my-projects');
-            Route::post('/dashboard/projects/start', [ProjectController::class, 'startProject'])->name('dashboard.projects.start');
-            Route::post('/dashboard/projects/{projectId}/progress', [ProjectController::class, 'updateProgress'])->name('dashboard.projects.progress');
-            Route::post('/dashboard/projects/{projectId}/pause', [ProjectController::class, 'pauseProject'])->name('dashboard.projects.pause');
-            Route::post('/dashboard/projects/{projectId}/resume', [ProjectController::class, 'resumeProject'])->name('dashboard.projects.resume');
-            Route::post('/dashboard/projects/{projectId}/complete', [ProjectController::class, 'completeProject'])->name('dashboard.projects.complete');
-            Route::post('/dashboard/projects/{projectId}/favorite', [ProjectController::class, 'toggleFavorite'])->name('dashboard.projects.favorite');
-            Route::delete('/dashboard/projects/{projectId}', [ProjectController::class, 'deleteProject'])->name('dashboard.projects.delete');
-            Route::get('/dashboard/projects/{projectId}', [ProjectController::class, 'getProject'])->name('dashboard.projects.show');
             Route::get('/dashboard/projects/analytics', [ProjectController::class, 'getAnalytics'])->name('dashboard.projects.analytics');
 
             // Notes
